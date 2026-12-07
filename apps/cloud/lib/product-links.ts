@@ -47,9 +47,6 @@ export const PAPER_BIBTEX = `@misc{das2026capability,
   doi={${ZENODO_DOI}},
   url={https://doi.org/${ZENODO_DOI}}
 }`;
-/** Working Lemon storefront (bare /checkout and old buy UUIDs 404). */
-export const LEMON_STORE_URL = 'https://mastyfai.lemonsqueezy.com/';
-export const HF_CHECKOUT_URL = LEMON_STORE_URL;
 export const CONTACT_EMAIL = 'mastyf.support@gmail.com';
 export const SHIELD_DOWNLOAD_PATH = '/download';
 
@@ -65,6 +62,17 @@ export interface Paper {
 
 export const PAPERS: Paper[] = [
   {
+    title: 'Mastyf Foresight-L: Benchmark Results for Pre-Execution Judgement of AI-Agent Actions',
+    date: 'December 2026',
+    summary:
+      'Technical report. Evaluation of the Foresight-L action model on 5,471 real-agent sessions, applications it had never seen, live systems and blind human labels, against open guard models and a matched 8B model.',
+    links: [
+      { label: 'Read online', href: '/research#foresight-reader' },
+      { label: 'PDF', href: '/paper/foresight-l-benchmarks-v1.0.pdf' },
+      { label: 'Zenodo', href: 'https://doi.org/10.5281/zenodo.24770344' },
+    ],
+  },
+  {
     title: 'Capability-Mediated Perimeters for Secure AI Agent Tool Execution',
     date: 'September 2026',
     summary:
@@ -75,12 +83,28 @@ export const PAPERS: Paper[] = [
       { label: 'SSRN', href: SSRN_PAPER_URL },
     ],
   },
-  {
-    title:
-      'Mastyf Guard 1.5B: Cognitive Harvard Architectures for Sub-Millisecond AI Agent Perimeter Defense and Capability-Based Access Control',
-    date: 'September 2026',
-    summary:
-      'Decoupling data ingestion from privileged tool execution through a capability-mediated perimeter, with a proof of deterministic non-interference and an evaluation on 50,000 samples against Llama Guard 3 and Prompt Guard.',
-    links: [{ label: 'Research Square', href: 'https://doi.org/10.21203/rs.3.rs-10868139/v1' }],
-  },
 ];
+
+/** Pilots and sales: one front door for Shield, Foresight-L and Authority. */
+export const PILOT_CONTACT = {
+  name: 'Rudraneel Das',
+  role: 'Founder, Mastyf.ai',
+  email: 'rudraneel.das@mastyf.ai',
+} as const;
+export const PILOT_MAILTO = `mailto:${PILOT_CONTACT.email}?subject=${encodeURIComponent('Mastyf pilot')}`;
+
+/** Foresight-L benchmark report (December 2026), open access on Zenodo. */
+export const FORESIGHT_REPORT = {
+  title: 'Mastyf Foresight-L: Benchmark Results for Pre-Execution Judgement of AI-Agent Actions',
+  date: 'December 2026',
+  doi: '10.5281/zenodo.24770344',
+  url: 'https://doi.org/10.5281/zenodo.24770344',
+  record: 'https://zenodo.org/records/24770344',
+  pdf: '/paper/foresight-l-benchmarks-v1.0.pdf',
+  /** Page images rendered from that PDF (1400×1980 px, A4) for the on-site reader. */
+  pagesDir: '/paper/foresight-l-pages',
+  pageCount: 6,
+  pageWidth: 1400,
+  pageHeight: 1980,
+  license: 'CC BY-ND 4.0',
+} as const;

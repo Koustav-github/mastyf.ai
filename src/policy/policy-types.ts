@@ -83,6 +83,8 @@ export interface PolicyConfig {
     opa?: boolean;
     /** Minimum MCP certification level required for all tool calls (bronze|silver|gold|platinum). */
     require_certification?: 'bronze' | 'silver' | 'gold' | 'platinum';
+    /** Block servers by their public Mastyf Trust score (see utils/trust-gate.ts). */
+    trust_gate?: import('../utils/trust-gate.js').TrustGateConfig;
     /** Default sandbox tier for uncertified servers (shadow|redact|allow). */
     default_sandbox_tier?: 'shadow' | 'redact' | 'allow';
     /** Per-tool entropy tuning for secret/argument scanning (M-004). */
@@ -117,6 +119,12 @@ export interface CallContext {
   agentIdentity?: import('../auth/auth-types.js').AgentIdentity;
   /** Set by the stdio proxy only, never from client input. */
   localStdio?: boolean;
+  /**
+   * A what-if evaluation (dashboard Test & Simulate, the Protocol X playground). Every rule still
+   * runs, but nothing with a side effect happens: no step-up approval is queued and no sandbox tier
+   * changes, because no real caller is waiting on the answer.
+   */
+  dryRun?: boolean;
   /** Optional idempotency key from params._meta or HTTP header */
   idempotencyKey?: string;
   /** Transport/conversation session id (e.g. MCP `mcp-session-id`) used to scope session-flow history. */

@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import {
   Activity,
   ArrowUpRight,
+  Telescope,
+  ScrollText,
   Award,
   Flame,
   KeyRound,
@@ -19,11 +21,12 @@ import {
   Users,
 } from 'lucide-react';
 import { signOutAction } from '@/app/actions';
-import { ThemeToggle } from '@/components/shell/ThemeToggle';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/dashboard/activity', label: 'Activity', icon: Activity },
+  { href: '/dashboard/foresight', label: 'Foresight-L', icon: Telescope },
+  { href: '/dashboard/compliance', label: 'Compliance', icon: ScrollText },
   { href: '/dashboard/policy', label: 'Policy', icon: ShieldCheck },
   { href: '/dashboard/fleet', label: 'Fleet', icon: Server },
   { href: '/dashboard/teams', label: 'Teams', icon: Users },
@@ -77,7 +80,6 @@ export function DashboardNav({ orgName, orgSlug, email }: Props) {
           <span className="app__email" title={email ?? undefined}>
             {email}
           </span>
-          <ThemeToggle />
           <form action={signOutAction}>
             <button type="submit" className="icon-btn" aria-label="Sign out" title="Sign out">
               <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />

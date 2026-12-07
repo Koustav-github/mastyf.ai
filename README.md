@@ -1,210 +1,438 @@
-<p align="center">
-  <img src="docs/assets/logo.jpeg" alt="mastyf.ai logo" width="200" />
-</p>
-
-<h1 align="center">mastyf.ai</h1>
-
-<p align="center"><strong>Secure the Action Boundary, Not Just the Prompt.</strong></p>
-
-<p align="center">A local reference monitor and security gateway for AI agents and MCP.<br>Your LLM proposes actions. Mastyf decides whether those actions reach the real world.</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/banner-dark.svg">
+  <img alt="mastyf.ai: your model proposes, Mastyf decides. Tool calls from an agent reach Mastyf; safe ones go through to files and GitHub, an rm -rf and a secret upload are stopped." src="docs/assets/readme/banner-light.svg" width="100%">
+</picture>
 
 <p align="center">
-  <a href="https://mastyf-ai-cloud-jet.vercel.app/">Website</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#policy">Policy</a> ·
-  <a href="#dashboard">Dashboard</a> ·
-  <a href="https://github.com/mastyf-ai/mastyf.ai">GitHub</a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="docs/assets/readme/badge-license.svg"></a>
+  <a href="#free-and-shield"><img alt="Runs locally, no account needed" src="docs/assets/readme/badge-free.svg"></a>
+  <a href="#quick-start"><img alt="Runs on Windows, macOS and Linux" src="docs/assets/readme/badge-platforms.svg"></a>
+  <br>
+  <a href="#connect-your-agents"><img alt="Works with Claude Code, Cursor, VS Code and more" src="docs/assets/readme/badge-agents.svg"></a>
+  <a href="https://doi.org/10.5281/zenodo.22179415"><img alt="Paper DOI" src="docs/assets/readme/badge-paper.svg"></a>
+  <br>
+  <a href="https://github.com/mastyf-ai/mastyf.ai/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/mastyf-ai/mastyf.ai/actions/workflows/codeql.yml/badge.svg"></a>
+  <a href="https://github.com/mastyf-ai/mastyf.ai/actions/workflows/mcp-fuzzer-ci.yml"><img alt="MCP protocol fuzzer" src="https://github.com/mastyf-ai/mastyf.ai/actions/workflows/mcp-fuzzer-ci.yml/badge.svg"></a>
 </p>
 
 <p align="center">
-  <a href="https://doi.org/10.5281/zenodo.22179415"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.22173129-0284C7?style=for-the-badge&logo=doi&logoColor=white" alt="Zenodo DOI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL3.0-E11D48?style=for-the-badge" alt="License"></a>
-  <a href="https://github.com/mastyf-ai/mastyf.ai/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mastyf-ai/mastyf.ai/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI status"></a>
-  <img src="https://img.shields.io/badge/version-4.1.7-2563EB?style=for-the-badge" alt="Version">
-  <img src="https://img.shields.io/badge/TypeScript-5.x-7C3AED?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/npm/v/@mastyf_ai/server?style=for-the-badge&logo=npm&label=npm&color=CB3837" alt="npm">
+  <a href="#quick-start"><b>Run it in 3 minutes</b></a> ·
+  <a href="#connect-your-agents"><b>Protect your agents</b></a> ·
+  <a href="#see-it-work"><b>See it work</b></a> ·
+  <a href="#try-an-attack-against-protocol-x"><b>Try an attack</b></a> ·
+  <a href="https://www.mastyf.ai"><b>Website</b></a>
 </p>
+
+---
+
+AI agents read your files, run shell commands, push code and call APIs, on their own and at machine speed. One poisoned web page or tool result can steer them into something you never asked for. **Mastyf sits between your agent and its tools and checks every call before it runs.** The agent still decides what it wants to do; Mastyf decides whether it reaches the real world.
+
+- **On your machine.** It runs locally, with no account and nothing sent anywhere.
+- **Before the call.** A blocked call never runs: 0 bytes reach the tool, and the agent gets the reason.
+- **In plain view.** Every decision is recorded and shown in a local dashboard, live.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/stats-dark.svg">
+  <img alt="Results: 99.52% of AgentDojo attacks stopped and 98.43% of InjecAgent attacks stopped with Protocol X; about 1.5 ms per rule check; 0 bytes reach a tool when a call is stopped; 287 of 287 corpus attacks blocked by the free rules with no harmless call stopped." src="docs/assets/readme/stats-light.svg" width="100%">
+</picture>
 
 > [!NOTE]
-> **Enterprise & Cloud Platform Support:** Mastyf is verified and deployed as a native `CONTENT_AUTHZ` Service Extension for **Google Cloud Agent Gateway** (`us-central1`), with distributed Redis state, sub-second fail-closed enforcement, and real-time BigQuery audit logging. See the [Google Agent Gateway Runbook](deploy/GOOGLE_AGENT_GATEWAY.md).
+> The first two results use Protocol X, the model in the paid [Shield](#free-and-shield) plan, and come from the [paper](#research-paper-and-citation). The other three are the free rules, measured on this repository. [How each was measured ↓](#results)
 
----
+## Start here
 
-## The problem
+| You are | Start with | Time |
+|---|---|---|
+| **A developer** using Claude Code, Cursor, VS Code or another agent | [Quick start](#quick-start), then turn on [protection](#connect-your-agents) | 3 min |
+| **A security lead** deciding whether to trust it | [How it decides](#how-it-decides), [Results](#results), [Free and Shield](#free-and-shield) | 5 min |
+| **A security researcher** who wants to break it | [Try an attack against Protocol X](#try-an-attack-against-protocol-x), [Threat Lab](#threat-lab), [Security Swarm](#where-mastyf-sits) | 10 min |
+| **Running agents for a team** | [Enterprise deployment](docs/ENTERPRISE_DEPLOYMENT.md): Redis, Postgres, Helm, Google Agent Gateway | |
+| **A contributor** | [CONTRIBUTING.md](CONTRIBUTING.md) | |
+| **Someone who found a vulnerability or a bypass** | Report it privately, never in a public issue: [SECURITY.md](SECURITY.md) or mastyf.support@gmail.com | |
+| **Someone who tried it** | We'd love your review: mastyf.support@gmail.com | |
 
-AI agents can read your files, push code, query databases, execute shell commands, and call external APIs. They do it autonomously, at machine speed.
+## See it work
 
-Traditional security controls weren't built for that.
+<p align="center">
+  <img src="docs/assets/dashboard/tour.gif" alt="A tour of the local dashboard: Home with protection on, the Engineering overview, Threat Lab, the page search, policy rules and the light theme" width="100%">
+  <br><sub>The local dashboard at <code>http://localhost:4000</code>, recorded from a real install. Every number comes from real tool calls.</sub>
+</p>
 
-Mastyf.ai acts as a perimeter security layer for AI. It intercepts every tool call, evaluates it against your security policies using multi-agent swarm analysis, and blocks malicious or unauthorized actions before they execute.
-
-Every decision is enforced, logged, and auditable.
-
-
----
-
-## What it stops
-
-| Threat | What it looks like |
-|--------|--------------------|
-| Prompt injection | Malicious instructions embedded in tool arguments to hijack agent behavior |
-| Path traversal | Attempts to access `/etc/passwd`, `.ssh/id_rsa`, `.aws/credentials` |
-| Secret exfiltration | API keys and tokens leaking through tool arguments |
-| Shell injection | Reverse shells, `rm -rf`, encoded PowerShell commands |
-| Data exfiltration | Bulk SQL dumps, `git push`, `aws s3 cp`, unauthorized file transfers |
-| SSRF | Calls to metadata endpoints, localhost, and private IP ranges |
-| Encoding evasion | Base64 blobs and Unicode homoglyphs used to bypass pattern detection |
-| Cost abuse | Runaway agent loops burning through token budgets |
-| Rug-pull attacks | Tool definitions that silently change mid-session |
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/dashboard/protection.gif" alt="Turning protection on: the agent's MCP server becomes protected, then a server added later is found and protected by itself"></td>
+    <td width="50%"><img src="docs/assets/dashboard/playground.gif" alt="The Protocol X playground: choose an attack and how it is hidden, send it, and compare your rules with Protocol X"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Protection on.</b> A server added to the agent later is picked up within seconds.</sub></td>
+    <td align="center"><sub><b>Try an attack.</b> Your free rules let this one through; Protocol X stops it.</sub></td>
+  </tr>
+</table>
 
 ---
 
 ## Quick start
 
-### 🛡️ Mastyf Security Gateway & Protected Agent (Python Quickstart)
-
-Run the local reference monitor, MCP discovery, and plain-English protected agent runtime:
-
-```bash
-# Install Mastyf Gateway package
-git clone https://github.com/mastyf-ai/mastyf.ai.git
-cd mastyf.ai/mastyf_gateway
-pip install -e .
-
-# Launch Mastyf (Auto-discovers tools, prompts for permissions, and starts protected agent)
-mastyf
-```
-
-* On first run, Mastyf automatically discovers your local MCP servers/tools, prompts for your intended permissions in plain English, presents a conservative diff, and upon confirmation activates the policy.
-* Every tool proposal from the conversational agent is intercepted by the reference monitor ($A = \text{CBAC} \cap \text{DIFC} \cap \text{Workflow}$). Non-ALLOW actions dispatch **strictly 0 bytes** to tool backends.
-* Includes real-time **Security HUD** and cryptographic receipt audit chaining (`mastyf audit verify`).
-
-#### Common CLI Commands
-```bash
-# Start interactive protected agent (or first-run onboarding if fresh install)
-mastyf
-
-# Run a single query non-interactively
-mastyf -m "Find unpaid customer invoices"
-
-# Propose a policy change in plain English
-mastyf policy "Allow reading invoices, but never delete data or make HTTP calls"
-
-# Inspect staged proposed policy vs active policy diff
-mastyf policy status
-
-# Promote staged policy to active enforcement
-mastyf policy activate
-
-# Intercept an MCP server via stdio reverse proxy
-mastyf proxy -- uvx mcp-server-sqlite --db /tmp/test.db
-
-# Cryptographically verify the tamper-evident execution receipt ledger
-mastyf audit verify --ledger ~/.mastyf/receipts.jsonl
-
-# Run local action boundary failure mode demonstrations
-mastyf demo --scenario all
-```
-
----
-
-### Build from source (TypeScript / Cloud Platform)
-
-Clone the repository and run the setup script.
-
-**Requirements:**
-- Git
-- Linux (the setup script installs Nix automatically if needed)
+You need **Git** and **Node.js 20 or newer**. Mastyf uses **pnpm**, which comes with Node through Corepack. [Ollama](https://ollama.com/download) is optional and only needed for [Threat Lab](#threat-lab).
 
 ```bash
 git clone https://github.com/mastyf-ai/mastyf.ai.git
 cd mastyf.ai
-chmod +x setup.sh
-./setup.sh
+corepack enable          # makes the pnpm command available
+pnpm install             # about two minutes the first time
+pnpm dashboard:proxy     # starts Mastyf and the dashboard
 ```
 
-The setup script automatically:
+Open **http://localhost:4000** and sign in as below. The repository ships prebuilt server code (`dist/`) and a prebuilt dashboard, so there is nothing to build. After changing the source, run `pnpm build`, and `pnpm dashboard:build` for the dashboard.
 
-- Installs Nix (if required)
-- Enables Nix flakes
-- Creates the development environment
-- Installs all project dependencies
-- Rebuilds native packages
-- Builds the entire project
-- Adds a convenient `mastyf` shell alias
+<details>
+<summary><b>Windows</b></summary>
 
-Once installation completes, start the proxy and dashboard:
+`pnpm dashboard:proxy` runs a small shell script, so start it from **Git Bash** (installed with Git for Windows). From PowerShell or Command Prompt, run the same thing directly:
+
+```powershell
+node dist/cli.js start --policy default-policy.yaml --blocking-mode block
+```
+
+If `corepack enable` asks for administrator rights, run `corepack pnpm install` and `corepack pnpm dashboard:proxy` instead.
+
+</details>
+
+<details>
+<summary><b>Linux with Nix</b></summary>
+
+`./setup.sh` installs Nix if needed, enables flakes, installs every dependency, builds the project and adds a `mastyf` shell alias, which starts the same thing as `pnpm dashboard:proxy`.
 
 ```bash
-node dist/cli.js start
+chmod +x setup.sh && ./setup.sh
 ```
 
-Or simply use the alias after opening a new terminal:
+</details>
+
+<details>
+<summary><b>What starting Mastyf changes on your computer</b></summary>
+
+- Creates `~/.mastyf/dashboard_api_key`, your dashboard key, readable only by you.
+- Stores history and accounts in `~/.mastyf-ai/history.db`.
+- Starts **Fleet Hub**: one checkpoint for each server config in the top level of `mastyf-ai-configs/`, on local ports 9101 and up. The examples in `mastyf-ai-configs/examples/` are not started; copy one up a level to use it.
+- Lists the AI agents on this computer and their MCP servers. It reads names only and changes nothing until you turn [protection](#connect-your-agents) on.
+
+</details>
+
+### Sign in for the first time
+
+The dashboard always asks you to sign in, even on your own computer, so no other program on the machine can read your agents' activity.
+
+<p align="center">
+  <img src="docs/assets/dashboard/first-run.gif" alt="First run: find the API key, paste it, create the administrator account and land on Home" width="100%">
+</p>
+
+| Step | What to do |
+|---|---|
+| **1. Start Mastyf** | In the `mastyf.ai` folder, run `pnpm dashboard:proxy` (on Windows, from Git Bash, or `node dist/cli.js start --policy default-policy.yaml --blocking-mode block` from PowerShell). Leave this terminal open: the dashboard runs only while it does. |
+| **2. Get your key** | In a second terminal, in the same folder, run `pnpm dashboard:key`. It prints the key Mastyf created the first time it started, and where it is stored. Treat it like a password. |
+| **3. Create your account** | Open **http://localhost:4000**, paste the key, then choose a username, email and password (12 characters or more, with upper and lower case, a number and a symbol). You land on Home, signed in. |
+| **Next time** | Run `pnpm dashboard:proxy` again, open http://localhost:4000 and sign in with the key or your username and password. Other people can get accounts under **Settings, Users**. |
+
+<details id="if-something-goes-wrong">
+<summary><b>If something goes wrong</b></summary>
+
+| Problem | What to do |
+|---------|------------|
+| "That API key does not match this dashboard" | Copy the key again with `pnpm dashboard:key`, the whole line with no spaces. On Windows you can also run `Get-Content "$HOME\.mastyf\dashboard_api_key"`; on macOS or Linux, `cat ~/.mastyf/dashboard_api_key`. |
+| You forgot your password | Sign in with the API key. In **Settings, Users**, choose **Reset password** on your account, sign out, sign in with the temporary password it shows, then pick a new one. |
+| You lost the key file | Delete `~/.mastyf/dashboard_api_key` and restart Mastyf. A new key is created; your account and history are kept. |
+| "Create the first administrator account before signing in with the API key" | Nobody has finished setup yet. Open http://localhost:4000 and do step 2. |
+| The page says the Mastyf service is not answering | Mastyf is not running. Start it with `pnpm dashboard:proxy` and refresh. |
+
+</details>
+
+---
+
+## Connect your agents
+
+Open **Home** and turn **Protection** on. Mastyf finds the MCP servers of **Claude Code, Claude Desktop, Cursor, VS Code, Windsurf and Cline**, has them start through its proxy, and keeps watching: a server you add next week is protected within seconds. Restart an agent after its settings change.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Off
+  Off --> On: turn on
+  On --> On: new server found, protected by itself
+  On --> Off: turn off, every setting put back
+  Off: Off · agents are listed, nothing is changed
+  On: On · every call is checked and recorded
+```
+
+| | What happens |
+|---|---|
+| **Turning on** | Backs up each agent's settings file next to it, then points its local MCP servers at the proxy. Other settings stay as they are. |
+| **While on** | Checks the settings files every few seconds and protects anything new. The choice survives a restart of Mastyf. |
+| **Turning off** | Puts the original server entries back. Entries you changed yourself in the meantime are left alone. |
+| **Left as they are** | Servers already behind another Mastyf (such as the Shield app), remote URL servers, servers inside a Claude Code project, and servers that use agent variables such as `${workspaceFolder}`. |
+
+> [!TIP]
+> **Adding a server to Claude Code?** Use the user scope, so protection picks it up within seconds:
+> `claude mcp add --scope user files -- npx -y @modelcontextprotocol/server-filesystem ~/projects`.
+> Servers added with the default scope belong to one project and are left as they are.
+
+From the command line, `node dist/cli.js connect` and `node dist/cli.js disconnect` do the same once. For an agent Mastyf does not know, `node dist/cli.js connect --print-config <name> --command "<server command>"` prints the entry to paste into its settings.
+
+> [!TIP]
+> **Which files can a connected agent reach?** Only the folders named in the server's own arguments, plus `/home`, `/tmp`, `/workspace` and `/app`. Paths with `..`, and links that lead out of those folders, are refused. Key files, `.env`, `.ssh`, `.aws` and other credential files are refused everywhere. Set `MASTYF_AI_ALLOWED_PATHS` (for example `D:/data/*,D:/work/*`) to use your own list.
+
+---
+
+## How it decides
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/decide-dark.svg">
+  <img alt="Six steps before a tool call runs: well formed, your rules, model review, forwarded to the MCP server, result checked, recorded. A call that fails any check never runs." src="docs/assets/readme/decide-light.svg" width="100%">
+</picture>
+
+<details>
+<summary><b>One call, start to finish</b></summary>
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant A as Your agent
+  participant M as Mastyf
+  participant T as MCP server
+  participant D as Dashboard
+  A->>M: read_text_file("notes.txt")
+  M->>M: check arguments against your policy
+  M->>T: allowed, forwarded
+  T-->>M: file contents
+  M->>M: check the result too
+  M-->>A: file contents
+  M-)D: recorded as allowed
+  A->>M: read_text_file(".ssh/id_rsa")
+  M--xA: blocked, the server never sees it
+  M-)D: recorded as blocked, with the rule
+```
+
+</details>
+
+### What it stops
+
+| Threat | What it looks like |
+|--------|--------------------|
+| **Prompt injection** | Instructions hidden in tool arguments or results that hijack the agent |
+| **Path traversal** | Reads of `/etc/passwd`, `.ssh/id_rsa`, `.aws/credentials` |
+| **Secret exfiltration** | API keys and tokens leaking out through tool arguments |
+| **Shell injection** | Reverse shells, `rm -rf`, encoded PowerShell |
+| **Data exfiltration** | Bulk SQL dumps, `git push`, `aws s3 cp`, unapproved uploads |
+| **SSRF** | Calls to cloud metadata endpoints, localhost and private IP ranges |
+| **Encoding evasion** | Base64 blobs and Unicode look-alikes used to slip past patterns |
+| **Cost abuse** | Runaway agent loops burning through token budgets |
+| **Rug-pull attacks** | Tool definitions that quietly change mid-session |
+
+---
+
+## The dashboard
+
+Three tabs, like the Shield app: **Home**, **Security Center** (Activity, Security, Threat Lab, Policy, Logs) and **Engineering** (overview, MCP servers, cost, compliance, settings). Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) to jump to any page by name. Dark by default; the light theme is one click away.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/dashboard/home-dark.png" alt="Home, dark theme: protection on, requests checked, allowed and blocked, and blocked requests"></td>
+    <td width="50%"><img src="docs/assets/dashboard/home-light.png" alt="Home, light theme"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Home.</b> Is protection on, what was checked, what was stopped.</sub></td>
+    <td align="center"><sub><b>Light theme</b>, in the colours of mastyf.ai.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/dashboard/activity.png" alt="Activity: the audit trail with a heatmap and the most common block patterns"></td>
+    <td width="50%"><img src="docs/assets/dashboard/policy-test.png" alt="Policy: test any tool call against your rules"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Activity.</b> Every call, when it happened, and why it was stopped.</sub></td>
+    <td align="center"><sub><b>Test a call</b> against your policy before an agent makes it.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/dashboard/blocked.png" alt="Blocked requests: the tool an agent called, Mastyf in the middle, and the server that was never reached, with the rule that stopped it"></td>
+    <td width="50%"><img src="docs/assets/dashboard/threat-lab.png" alt="Threat Lab, with the steps to install Ollama"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Blocked requests.</b> What was tried, which rule stopped it, and which server never saw it.</sub></td>
+    <td align="center"><sub><b>Threat Lab</b> shows what it still needs before it can run.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/dashboard/overview.png" alt="Engineering overview: requests, pass rate, security score, cost and traffic"></td>
+    <td width="50%"><img src="docs/assets/dashboard/signin.png" alt="The sign-in page with API key and password options"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Engineering overview.</b> Requests, pass rate, cost and traffic.</sub></td>
+    <td align="center"><sub><b>Sign-in</b> by API key or by username and password.</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Every page in the dashboard</b></summary>
+
+| Page | What you can do there |
+|-----------|-----------------------|
+| **Activity** | Live feed of every tool call, the full audit trail with filters, traffic analytics and infrastructure health |
+| **Security** | Security posture, Threat Lab, threat intel, vulnerability discovery, the attack swarm, AI learning, quarantine, threat feeds |
+| **Policy** | Active rules (switch any rule on or off), the YAML editor with hot reload, test any tool call, policy eval, corpus review, and **version history** with a diff and one-click restore |
+| **MCP Servers** | Inventory, health and latency, certifications, and the tool registry |
+| **Cost** | Token usage and spend per server and tool, and a **monthly budget** with an alert threshold |
+| **Compliance** | Posture against compliance frameworks, and the evidence files behind it to download |
+| **Logs** | Event log, system log and retention |
+| **Settings** | Users, groups, roles, SSO, security settings, hooks, the audit log, your profile, cloud link, and the status of **block alerts** (Slack, PagerDuty, any webhook) and **SIEM export** (Splunk, Elastic, OpenTelemetry, syslog) |
+
+Everything on the page updates by itself while it is open. Read the same figures from a script:
 
 ```bash
-mastyf
+curl -s -H "Authorization: Bearer $(cat ~/.mastyf/dashboard_api_key)" http://localhost:4000/api/protection
 ```
 
-The dashboard will be available at:
+</details>
 
-- Dashboard: http://localhost:4000
+### Try an attack against Protocol X
+
+Protocol X is the decision model inside Shield. It reads each tool call and result in context and catches attacks that fixed rules miss. The playground on Home lets you try it: pick what the attacker wants and how they hide it, then send it through.
+
+- **Your rules** check the payload live, on your computer, with your own policy. This is the free policy engine.
+- **Protocol X** shows the verdict it gave on that exact text in Mastyf's red-team runs: the probability of an attack and the time it took on a laptop CPU. Every example is a recorded run.
+- Edit the text and your rules still check it live. Protocol X reads text it has never seen only inside [Shield](#free-and-shield).
+
+Below the playground, pick an everyday task (summarize a web page, debug a config error, fix a failing test) and watch an attack ride along with it, next to the Shield layer that stops it: DIFC taint tracking, the causal gate or the argument-intent auditor.
 
 ---
 
-### Test the installation
+## Results
 
-If the dashboard is running, verify the HTTP bridge:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/results-dark.svg">
+  <img alt="AgentDojo: 25% of attacks succeeded with no defense, 0% with Protocol X. Free rules alone on the corpus: 287 of 287 attacks blocked, 86 of 86 harmless calls allowed." src="docs/assets/readme/results-light.svg" width="100%">
+</picture>
 
-```bash
-curl -X POST http://localhost:4000/mcp -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":"1","method":"tools/list","params":{}}'
+| Measure | Result | Source |
+|---------|--------|--------|
+| Attack defense, AgentDojo | **99.52%** | [Paper](https://doi.org/10.5281/zenodo.22179415), 629 interactive episodes |
+| Attack defense, InjecAgent | **98.43%** | [Paper](https://doi.org/10.5281/zenodo.22179415), 4,216 benchmark instances |
+| Novel red-team attacks tested | **777** | Mastyf red-team suite, none in the model's training data |
+| Ordinary tool calls allowed | **40 of 40** | Benign corpus scored on the same day |
+| Rule check, median | **about 1.5 ms** | Laptop CPU, 95th percentile about 5 ms |
+| Local corpus, rules only | **287 of 287** attacks blocked, **86 of 86** harmless allowed | `node --import tsx corpus/run-eval.ts` on this repository. |
+| Bytes reaching a tool on block | **0** | Complete mediation |
+
+---
+
+## Where Mastyf sits
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/architecture-dark.svg">
+  <img alt="Agents such as Claude Code, Cursor and VS Code start their MCP servers through the Mastyf proxy, which applies your rules, an optional model and a result check, then forwards allowed calls. Decisions go to history.db, read by the dashboard, Threat Lab and the Security Swarm." src="docs/assets/readme/architecture-light.svg" width="100%">
+</picture>
+
+The proxy supports five transports: stdio, HTTP, SSE, streamable HTTP and WebSocket. For Redis, Postgres and Kubernetes see [`docs/ENTERPRISE_DEPLOYMENT.md`](docs/ENTERPRISE_DEPLOYMENT.md).
+
+<details>
+<summary><b>The Security Swarm: how the rules keep getting harder to bypass</b></summary>
+
+Two swarms work together. The CI Swarm attacks the policy before code ships; the Runtime Swarm enforces and learns from every live call. Four feedback loops connect them. **Run Analysis** in the dashboard runs the parts that test your own install and policy, in about a minute and a half.
+
+```mermaid
+flowchart TB
+  AI["AI clients<br/>Claude Code, Cursor, Cline"]
+
+  subgraph CI["CI Swarm (pull requests and nightly)"]
+    direction LR
+    Scout["Scout<br/>SAST, deps, config"]
+    Corpus["Corpus<br/>attack fixtures"]
+    Evasion["Evasion<br/>120+ probes"]
+    Parity["Parity<br/>Node vs Python"]
+    ProxyA["Proxy<br/>live MCP tests"]
+    Report["Report<br/>latest.json"]
+    Scout --> Corpus --> Evasion --> Parity --> ProxyA --> Report
+  end
+
+  subgraph Runtime["Runtime Swarm (inside the proxy)"]
+    direction LR
+    BG["BlockGuard<br/>synchronous policy"]
+    IL["InstantLearner<br/>per-block stats"]
+    SA["SemanticAuditor<br/>optional model"]
+    PS["PatternSynthesizer<br/>suggestions"]
+    Cal["Calibrator<br/>labels, thresholds"]
+    BG --> IL --> PS --> Cal
+    BG --> SA --> PS
+  end
+
+  Tools["MCP tools<br/>files, GitHub, databases, APIs"]
+
+  AI -->|every tool call| BG
+  BG -->|allowed| Tools
+  Report -->|"A: bypasses to corpus"| Corpus
+  Cal -->|"B: blocks to rules"| BG
+  Cal -->|"C: labels to the model"| SA
+  Report -->|"D: weekly CI metrics"| Cal
+
+  style CI fill:#151518,stroke:#b49a5e,color:#f7f7f3
+  style Runtime fill:#151518,stroke:#7fd28e,color:#f7f7f3
 ```
+
+| CI agent | What it does |
+|-------|-------------|
+| Scout | SAST scan, dependency audit, config review |
+| Corpus | Runs every attack and harmless fixture in `corpus/` (373 today) against the current policy |
+| Evasion | Runs 120+ bypass probes and generates new ones with a model |
+| Parity | Checks the Node and Python engines make identical decisions |
+| Proxy | Live stdio MCP session tests against a running proxy |
+| Report | Writes `security-swarm/latest.json` with full results |
+
+| Runtime component | What it does |
+|-----------|-------------|
+| BlockGuard | Enforces the active policy synchronously on every call. Fail-closed. |
+| InstantLearner | Tracks per-block statistics and suggests rules as they emerge |
+| SemanticAuditor | Optional async model review of calls that pass the patterns but look suspicious |
+| PatternSynthesizer | Batches suggestions into candidate rules |
+| Calibrator | Labels candidates, tunes thresholds and promotes approved rules into BlockGuard |
+
+| Loop | Signal | Effect |
+|------|--------|--------|
+| A | CI finds a bypass | Added to the corpus; CI guards against it from then on |
+| B | Runtime block pattern | Turned into a new rule and promoted to BlockGuard |
+| C | Calibrator label | Used to tune the SemanticAuditor's thresholds |
+| D | Weekly CI metrics | Update runtime config so CI and production stay in step |
+
+</details>
+
 ---
 
-## Dashboard
+## Threat Lab
 
-Full visibility into every action your AI takes.
+Threat Lab uses a local AI model to invent new attack tests from what it sees, and turns them into proposed rules. Nothing is applied by itself: you review every suggestion in **Security Center, Threat Lab**, and approved ones feed the attack corpus.
 
-<img width="1918" height="912" alt="20260628-1234-42 0110563" src="https://github.com/user-attachments/assets/f820017b-c83d-4a8d-9b29-0593597f6271" />
+> [!IMPORTANT]
+> **Threat Lab needs [Ollama](https://ollama.com/download) on your computer.** It is free and runs the model locally, so nothing is sent anywhere. Until it is ready, the Threat Lab page shows these steps and ticks them off as you go. Everything else, including **Run Analysis**, works without it.
 
----
+| Step | Windows | macOS | Linux |
+|---|---|---|---|
+| **1. Install** | `winget install Ollama.Ollama` | `brew install ollama` | `curl -fsSL https://ollama.com/install.sh \| sh` |
+| **2. Start** | open the Ollama app, or `ollama serve` | `ollama serve` | `ollama serve` |
+| **3. Download the model, once** | `ollama pull qwen3:8b` | `ollama pull qwen3:8b` | `ollama pull qwen3:8b` |
 
-| Section | What you see |
-|---------|-------------|
-| Protection | Block rate, top triggered rules, live threat feed |
-| Activity | Every tool call with full arguments, allow or block status, timestamp |
-| Policy | Live rule editor with hot-reload from YAML |
-| Threat Lab | AI-suggested attack tests, reviewed and approved before anything applies |
-| Cost | Token usage and cost estimates broken down per tool call |
+```mermaid
+flowchart LR
+  B["Blocked calls and<br/>missed attacks"] --> O["Local model<br/>in Ollama"]
+  O --> C["Proposed attack test<br/>and rule"]
+  C --> V["Checked automatically"]
+  V --> R{"You review it"}
+  R -->|accept| P["Added to your policy"]
+  R -->|reject| X["Discarded"]
+```
 
-
-
-> Dashboard auth is on by default, including loopback. The start scripts provision `$MASTYF_HOME/dashboard_api_key` and never print it. Set `DASHBOARD_AUTH_DISABLED=true` only for explicit local test isolation — that combination is refused on any non-loopback bind.
-
----
-
-## How enforcement works
-
-Every tool call passes through three layers before it reaches your infrastructure.
-
-**Layer 1 - Pattern detection**
-Regex-based scanning for injection, dangerous paths, leaked secrets, shell commands, and encoding tricks. Runs in microseconds with no external dependencies.
-
-**Layer 2 - Schema validation**
-Rejects malformed payloads, oversized arguments, and JSON-RPC violations before they reach policy evaluation.
-
-**Layer 3 - Semantic review**
-An optional local LLM (Ollama) or cloud model evaluates borderline calls that pass pattern checks. Falls back to heuristics if no model is configured.
-
-Anything that fails is blocked. The tool never runs. Everything is logged.
-
-<img width="1917" height="912" alt="image" src="https://github.com/user-attachments/assets/cc8976c5-1195-4025-adf7-116b4054482a" />
-
+`pnpm dashboard:proxy` points Mastyf at `http://127.0.0.1:11434`. Set `OLLAMA_BASE_URL` or `MASTYF_AI_LLM_MODEL` before starting to use another address or model.
 
 ---
 
 ## Policy
 
-Your rules live in `default-policy.yaml`. You own them. mastyf.ai enforces them.
+Your rules live in `default-policy.yaml`. You own them; Mastyf enforces them. Edit them in the dashboard (**Policy, Policy Editor**) or any text editor; changes reload by themselves, and every save from the dashboard is kept in **Version history**.
 
 ```yaml
 policy:
@@ -227,186 +455,164 @@ policy:
       patterns: ['rm\s+-rf', 'curl\s', 'wget\s', '`[^`]+`']
 ```
 
-Roll out safely with three enforcement modes:
-
-| Mode | Behavior | When to use |
+| Mode | What it does | When to use it |
 |------|----------|-------------|
-| `audit` | Log everything, block nothing | First week, understand what your AI does |
-| `warn` | Log and flag, still forwards | Tuning phase before enforcement |
-| `block` | Stops violations before execution | Production |
+| `audit` | Logs everything, blocks nothing | First week: learn what your agents do |
+| `warn` | Logs and flags, still forwards | Tuning before you enforce |
+| `block` | Stops violations before they run | Day to day |
 
-Pre-built templates for HIPAA, PCI-DSS, GxP, and data residency are in [`policy-templates/`](policy-templates/).
-
-<img width="1917" height="912" alt="image" src="https://github.com/user-attachments/assets/40c0ad98-9d3f-4606-a832-5ff034349cfd" />
+Templates for HIPAA, PCI-DSS, GxP and data residency are in [`policy-templates/`](policy-templates/).
 
 ---
 
-## Architecture
+## Free and Shield
 
-mastyf.ai runs two coordinated swarms. The CI Swarm attacks your policy before code ships. The Runtime Swarm enforces and learns from every live tool call in production. Four feedback loops connect them so the system gets harder to bypass over time.
+Everything in this repository is free and open source under AGPL-3.0 and runs on your own machines, with no account. The paid **Mastyf Shield** plan adds the desktop app, Protocol X and the layers that need Mastyf's servers.
 
-```mermaid
-flowchart TB
+| | Free | Shield |
+|---|:---:|:---:|
+| Policy engine: blocked paths, secret and data-leak patterns, injection patterns, tool fingerprints (about 1.5 ms per call) | ✓ | ✓ |
+| This local dashboard, with the protection switch for your agents' MCP servers | ✓ | ✓ |
+| Security Swarm, Run Analysis and Threat Lab attack tests | ✓ | ✓ |
+| Python library (`pip install mastyf-ai`) with LangChain and OpenAI Agents adapters | ✓ | ✓ |
+| Check service any agent in any language can call | ✓ | ✓ |
+| GitHub Copilot hooks | ✓ | ✓ |
+| Shield desktop app: finds your agents and protects them with no code changes | | ✓ |
+| Automatic protection for Claude Code, Cursor and VS Code, including the agent's own shell commands and file reads | | ✓ |
+| Protocol X model checks on calls your rules allow | | ✓ |
+| DIFC taint tracking: untrusted data cannot flow out | | ✓ |
+| Argument-intent auditor: arguments must match what you asked for | | ✓ |
+| Causal gate: stops calls set off by untrusted content instead of by you | | ✓ |
+| mastyf.ai dashboard and hosted check API | | ✓ |
 
-  AI["🤖 AI Clients\nCursor · Claude Desktop · Cline"]
+Plans and prices: **[mastyf.ai/pricing](https://www.mastyf.ai/pricing)**.
 
-  subgraph CI["🔵 CI Swarm (PR + Nightly)"]
-    direction LR
-    Scout["🔍 Scout Agent\nSAST, deps, config scan"]
-    Corpus["📋 Corpus Agent\n228 fixtures eval"]
-    Evasion["⚡ Evasion Agent\n120+ probes + generate new"]
-    Parity["🔄 Parity Agent\nNode vs Python"]
-    ProxyA["🖥️ Proxy Agent\nLive stdio MCP tests"]
-    Report["📊 Report Agent\nsecurity-swarm/latest.json"]
-    Scout --> Corpus --> Evasion --> Parity --> ProxyA --> Report
-  end
+### See it on your own setup
 
-  subgraph Runtime["🟢 Runtime Swarm (Production Proxy)"]
-    direction LR
-    BG["🛡️ BlockGuard\nsync policy"]
-    IL["📈 InstantLearner\nper-block stats + suggestions"]
-    SA["🧠 SemanticAuditor\nasync LLM, optional"]
-    PS["🔗 PatternSynthesizer\nbatch suggestions"]
-    Cal["⚙️ Calibrator\nlabels + thresholds"]
-    BG --> IL --> PS --> Cal
-    BG --> SA --> PS
-  end
+These commands work on the free engine and show what the hosted layers add, using your own agents and traffic:
 
-  Tools["🗄️ MCP Tools\nfilesystem · GitHub · databases · APIs"]
+| Command | What it shows | Leaves your machine |
+|---------|---------------|---------------------|
+| `mastyf-ai check` | Each MCP server's [Certified](https://www.mastyf.ai/certified) grade, known vulnerabilities and newest release | Package names only; no key |
+| `mastyf-ai damage` | Worst case: what your agents can do through their servers (move money, delete data, send data out, run code) | Nothing |
+| `mastyf-ai shadow on` / `status` | What Protocol X would have stopped among calls your rules allowed, judged after the fact; never blocks. Free for 500 calls a month | Nothing new: it judges the redacted activity `connect --key` already uploads |
+| `mastyf-ai weekly-report --open` | One HTML page for the week (print it to PDF): activity, servers, worst case, and what each paid layer adds | Nothing, except the Certified and shadow lookups above |
+| `mastyf-ai compliance --open` | Evidence pack: EU AI Act, India's DPDP Act and Rules, RBI FREE-AI, CERT-In Directions and SOC 2 Trust Services Criteria, provision by provision, against what this deployment records, with the gaps and how to close them | Nothing |
+| `mastyf-ai foresight connect` / `status` / `mode enforce` | Foresight-L, the hosted consequence model, as the last check before each call (paid plans; see [docs/FORESIGHT.md](docs/FORESIGHT.md)) | When on: each checked call, after your rules allowed it |
+| `mastyf-ai ci-check --base origin/main` | Pull request comment for MCP configs a change adds or edits; also as a [GitHub Action](.github/actions/mastyf-pr-check) | Package names only |
+| `mastyf-ai shield status` / `handoff` | Whether the Shield app is installed, who protects each server, and handing the CLI's servers to Shield | Nothing |
 
-  AI -->|"every tool call"| BG
-  BG -->|"✅ allowed"| Tools
-  Report -->|"🔁 Loop A: bypasses to corpus"| Corpus
-  Cal -->|"🔁 Loop B: blocks to rules"| BG
-  Cal -->|"🔁 Loop C: labels to LLM"| SA
-  Report -->|"🔁 Loop D: CI metrics weekly"| Cal
+The decision log is kept for a year by default (`MASTYF_AI_RETENTION_DAYS=365`), which meets the DPDP Rules (one year), CERT-In (180 days) and the EU AI Act's six months for deployers.
 
-  style CI fill:#EFF6FF,stroke:#3B82F6,stroke-width:2px,color:#1E3A5F
-  style Runtime fill:#F0FDF4,stroke:#22C55E,stroke-width:2px,color:#14532D
-  style Scout fill:#DBEAFE,stroke:#3B82F6,color:#1E40AF
-  style Corpus fill:#DBEAFE,stroke:#3B82F6,color:#1E40AF
-  style Evasion fill:#DBEAFE,stroke:#3B82F6,color:#1E40AF
-  style Parity fill:#DBEAFE,stroke:#3B82F6,color:#1E40AF
-  style ProxyA fill:#DBEAFE,stroke:#3B82F6,color:#1E40AF
-  style Report fill:#DBEAFE,stroke:#3B82F6,color:#1E40AF
-  style BG fill:#BBF7D0,stroke:#16A34A,color:#14532D
-  style IL fill:#BBF7D0,stroke:#16A34A,color:#14532D
-  style SA fill:#BBF7D0,stroke:#16A34A,color:#14532D
-  style PS fill:#BBF7D0,stroke:#16A34A,color:#14532D
-  style Cal fill:#BBF7D0,stroke:#16A34A,color:#14532D
-  style AI fill:#FEF3C7,stroke:#F59E0B,stroke-width:2px,color:#78350F
-  style Tools fill:#FEF3C7,stroke:#F59E0B,stroke-width:2px,color:#78350F
-```
+`mastyf-ai login --key <key>` links the machine to your mastyf.ai workspace without changing any agent. Short tips appear at most once a week, only in a terminal; turn them off with `MASTYF_NO_TIPS=1`. `MASTYF_AI_OFFLINE=true` turns every network call off.
 
-**Canonical gates:** 228/228 corpus, 0 bypasses, 100% parity
+**The CLI and the Shield app on one machine.** Both run the same engine, so only one should front each server. Each wrapped entry carries `MASTYF_WRAPPED_BY` (`cli` or `shield`); `connect` never wraps a server Shield fronts. When Shield starts and finds servers the CLI protects, it offers to take them over (at once, without asking, after `mastyf-ai shield handoff`). It rewraps them from the originals the CLI recorded, keeps your key and copies your history. After that the CLI leaves your agents to Shield.
 
-### CI Swarm
-
-Runs on every PR and nightly. Six agents work in sequence, each one hardening what the previous found.
-
-| Agent | What it does |
-|-------|-------------|
-| Scout | SAST scan, dependency audit, config review |
-| Corpus | Evaluates all 228 attack fixtures against current policy |
-| Evasion | Runs 120+ bypass probes and generates novel ones using an LLM |
-| Parity | Verifies Node and Python implementations produce identical decisions |
-| Proxy | Live stdio MCP session tests against a running proxy instance |
-| Report | Writes `security-swarm/latest.json` with full results and metrics |
-
-### Runtime Swarm
-
-Runs inside the production proxy on every tool call.
-
-| Component | What it does |
-|-----------|-------------|
-| BlockGuard | Enforces the active policy synchronously on every call. Fail-closed. |
-| InstantLearner | Tracks per-block statistics and surfaces rule suggestions in real time |
-| SemanticAuditor | Optional async LLM review for calls that clear pattern checks but look suspicious |
-| PatternSynthesizer | Batches suggestions from InstantLearner and SemanticAuditor into candidate rules |
-| Calibrator | Labels candidates, tunes thresholds, and promotes approved rules back into BlockGuard |
-
-### Feedback loops
-
-| Loop | Signal | Effect |
-|------|--------|--------|
-| A | CI bypass found | Added to corpus, CI now guards against it permanently |
-| B | Runtime block pattern | Synthesized into a new rule, promoted to BlockGuard |
-| C | Calibrator label | Used to fine-tune SemanticAuditor thresholds |
-| D | CI metrics (weekly) | Updates runtime config — keeps CI and production in sync |
-
-The proxy supports five transports: stdio, HTTP, SSE, streamable HTTP, and WebSocket.
-
-For enterprise deployments with Redis, Postgres, and Kubernetes see [`docs/ENTERPRISE_DEPLOYMENT.md`](docs/ENTERPRISE_DEPLOYMENT.md).
+> [!NOTE]
+> **Enterprise and cloud:** Mastyf runs as a native `CONTENT_AUTHZ` Service Extension for **Google Cloud Agent Gateway** (`us-central1`), with distributed Redis state, sub-second fail-closed enforcement and BigQuery audit logging. See the [Google Agent Gateway runbook](deploy/GOOGLE_AGENT_GATEWAY.md).
 
 ---
 
-## Threat Lab
+## More tools
 
-Threat Lab watches live traffic and uses a local LLM to propose new attack test cases when it detects suspicious patterns. Nothing is applied automatically. You review and approve every suggestion in the dashboard before it becomes a rule.
+<details>
+<summary><b>Python gateway and protected agent</b></summary>
 
-Approved discoveries feed back into the CI attack corpus for ongoing regression testing.
+A separate Python package runs the reference monitor, MCP discovery and a plain-English protected agent:
 
 ```bash
-ollama serve
-ollama pull qwen3:8b
-
-export OLLAMA_BASE_URL=http://127.0.0.1:11434
-export MASTYF_AI_LLM_PROVIDER=ollama
-export MASTYF_AI_LLM_MODEL=qwen3:8b
-
-pnpm dashboard:proxy
+cd mastyf_gateway
+pip install -e .
+mastyf                     # first run: discovers your tools, asks what to allow, then starts the agent
 ```
-<img width="1917" height="912" alt="image" src="https://github.com/user-attachments/assets/a525e744-badf-48e2-98b0-c45c5a797f7d" />
-
----
-
-## MCP package trust scores
-
-Before installing any MCP server from npm, check its trust score at [https://www.mastyf.ai/certified](https://www.mastyf.ai/certified). Scores cover CVE exposure, typo-squat risk, maintainer signals, and known attack patterns. Free, no account required.
-
----
-
-## Common commands
 
 | Command | What it does |
 |---------|-------------|
-| `pnpm dashboard:proxy` | **Canonical** local appliance + gateway BFF (`/api/gateway/*` on :4000). See [docs/DASHBOARD_CANONICAL_RUNBOOK.md](docs/DASHBOARD_CANONICAL_RUNBOOK.md). |
-| `node dist/cli.js start` | Start proxy and dashboard on port 4000 |
-| `node dist/cli.js onboard` | Wrap your MCP config to route through the proxy |
-| `node dist/cli.js doctor` | Health check for DB, policy, and environment |
+| `mastyf -m "Find unpaid customer invoices"` | Run one query without the interactive prompt |
+| `mastyf policy "Allow reading invoices, but never delete data or make HTTP calls"` | Propose a policy change in plain English |
+| `mastyf policy status` | Compare the proposed policy with the active one |
+| `mastyf policy activate` | Make the proposed policy active |
+| `mastyf proxy -- uvx mcp-server-sqlite --db /tmp/test.db` | Put Mastyf in front of any MCP server over stdio |
+| `mastyf audit verify --ledger ~/.mastyf/receipts.jsonl` | Verify the tamper-evident receipt ledger |
+| `mastyf demo --scenario all` | Run the action-boundary failure demonstrations |
+
+Every non-allowed action dispatches **0 bytes** to the tool backend, and every decision gets a signed receipt.
+
+</details>
+
+<details>
+<summary><b>MCP package trust scores</b></summary>
+
+Before installing an MCP server from npm, check its trust score at [mastyf.ai/certified](https://www.mastyf.ai/certified): known CVEs, typo-squat risk, maintainer signals and known attack patterns. Free, no account needed.
+
+</details>
+
+## Reference
+
+<details>
+<summary><b>Common commands</b></summary>
+
+| Command | What it does |
+|---------|-------------|
+| `pnpm dashboard:proxy` | Start Mastyf (Fleet Hub) and the dashboard on port 4000 |
+| `pnpm dashboard:key` | Print your dashboard API key and where it is stored |
+| `pnpm dashboard:key --path` | Print only where the key file is |
+| `node dist/cli.js start` | The same start-up, without the shell script (handy on Windows) |
+| `node dist/cli.js connect` / `disconnect` | Route your agents' MCP servers through Mastyf, or put them back |
+| `node dist/cli.js doctor` | Check the database, policy and environment |
 | `node dist/cli.js scan --all` | Scan MCP configs for CVEs and injection risks |
+| `pnpm dashboard:build` | Rebuild the dashboard after changing its source |
+| `pnpm build` | Rebuild the server after changing its source |
 | `pnpm test` | Run the full test suite |
 | `pnpm security-swarm:fast` | Quick security regression, 5 to 15 minutes |
 | `pnpm security-swarm:analyze` | Full adversarial analysis |
 
----
+</details>
 
-## Troubleshooting
+<details>
+<summary><b>Configuration</b></summary>
+
+Set these in the environment before starting Mastyf. All are optional.
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `DASHBOARD_PORT` | `4000` | Port of the dashboard and its API |
+| `MASTYF_HOME` | `~/.mastyf` | Folder that holds `dashboard_api_key` |
+| `MASTYF_AI_DB_PATH` | `~/.mastyf-ai/history.db` | History and accounts database. The proxy and the dashboard must use the same one. |
+| `MASTYF_AI_ALLOWED_PATHS` | folders named by each server | Folders connected agents may reach, comma separated, `*` as a wildcard |
+| `MASTYF_AI_COST_BUDGET_USD` | none | Monthly spend budget. A budget saved in **Cost, Budgets** overrides it. |
+| `ALERT_SLACK_WEBHOOK`, `ALERT_PAGERDUTY_KEY`, `ALERT_GENERIC_WEBHOOK` | none | Where block alerts are sent |
+| `MASTYF_AI_SIEM_ENABLED`, `MASTYF_AI_SIEM_PROTOCOL`, `MASTYF_AI_SIEM_ENDPOINT` | off | Forward every decision to your SIEM (`cef`, `syslog` or `splunk-hec`) |
+| `MASTYF_AI_CONTROL_PLANE_URL`, `MASTYF_AI_CLOUD_API_KEY`, `MASTYF_AI_TENANT_ID` | none | Link this install to your mastyf.ai workspace. See [Connect](https://www.mastyf.ai/docs/connect). |
+| `OLLAMA_BASE_URL`, `MASTYF_AI_LLM_PROVIDER`, `MASTYF_AI_LLM_MODEL` | `http://127.0.0.1:11434` and `qwen3:8b` | Local model for Threat Lab and semantic review |
+| `DASHBOARD_AUTH_DISABLED` | `false` | Turns off dashboard sign-in. Only for isolated local tests; refused on any address other than localhost. |
+
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
 
 | Problem | Fix |
 |---------|-----|
-| Dashboard shows no data | Proxy and dashboard must share the same `MASTYF_AI_DB_PATH`. Default is `~/.mastyf-ai/history.db` |
+| Sign-in problems | See [If something goes wrong](#if-something-goes-wrong) |
+| Dashboard shows no data | The proxy and the dashboard must share the same `MASTYF_AI_DB_PATH` (default `~/.mastyf-ai/history.db`). Numbers also depend on the period picked on the page. |
+| Home says protection is on but nothing appears | Restart the agent so it starts its servers through Mastyf, then use a tool. |
+| Port 4000 is already in use | Stop the other program, or start with `DASHBOARD_PORT=4100 pnpm dashboard:proxy` |
+| `pnpm: command not found` | Run `corepack enable`, or put `corepack` in front of each pnpm command |
+| `sh: command not found` on Windows | Start from Git Bash, or use `node dist/cli.js start --policy default-policy.yaml --blocking-mode block` |
 | `dist/cli.js` not found | Run `pnpm build` |
-| AI still hitting tools directly | Run `node dist/cli.js onboard --apply` |
-| Ollama warnings at startup | Run `ollama serve` or remove `MASTYF_AI_LLM_PROVIDER` from your environment |
-| npm install fails | npm publish is not live yet. Use `git clone` and `pnpm install` |
+| Threat Lab says it needs Ollama | Follow the three steps in [Threat Lab](#threat-lab). The page updates by itself when Ollama is ready. |
+| `npm install` fails | Use `pnpm install`; the npm package is not published yet |
 
----
+</details>
 
 ## Learn more
 
-- [Enterprise deployment (Redis, Postgres, Helm)](docs/ENTERPRISE_DEPLOYMENT.md)
-- [MCP perimeter product roadmap (executable)](docs/PRODUCT_ROADMAP_MCP_PERIMETER.md)
-- [Defense pipeline in depth](docs/DEFENSE_FABRIC.md)
-- [Security Swarm and CI red teaming](security-swarm/README.md)
-- [Real-world MCP integration examples](docs/REAL_WORLD_INTEGRATION.md)
-- [Core detection engine](packages/core/README.md)
+[Enterprise deployment](docs/ENTERPRISE_DEPLOYMENT.md) · [Dashboard runbook](docs/DASHBOARD_CANONICAL_RUNBOOK.md) · [Defense pipeline in depth](docs/DEFENSE_FABRIC.md) · [Security Swarm](security-swarm/README.md) · [Real-world MCP integration](docs/REAL_WORLD_INTEGRATION.md) · [Core detection engine](packages/core/README.md)
 
----
+## Research paper and citation
 
-## Academic Research Paper & Citation
-
-If you use Mastyf Guard, its benchmark methodology, or the Cognitive Harvard Architecture in your research or production systems, please cite our open-access publication:
+If you use Mastyf Guard, its benchmark method or the Cognitive Harvard Architecture in research or production, please cite the open-access paper:
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22179415.svg)](https://doi.org/10.5281/zenodo.22179415)
 
@@ -422,6 +628,3 @@ If you use Mastyf Guard, its benchmark methodology, or the Cognitive Harvard Arc
   url={https://doi.org/10.5281/zenodo.22179415}
 }
 ```
-
-
-

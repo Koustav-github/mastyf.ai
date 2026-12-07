@@ -8,6 +8,7 @@
  * the generic protected-route gate is applied (see soc-api-server.ts).
  */
 import type { Express, Request, Response } from 'express';
+import { timingSafeEqual } from 'crypto';
 import { z } from 'zod';
 import { userStore } from './user-store.js';
 import { roleStore, permissionCatalog } from './role-store.js';
@@ -31,6 +32,7 @@ import {
 } from './auth-middleware.js';
 import { AUDIT_ACTIONS } from './rbac-types.js';
 import { Logger } from '../utils/logger.js';
+import { createAttemptLimiter } from './attempt-limiter.js';
 
 const DEFAULT_TENANT = 'default';
 
@@ -64,6 +66,10 @@ const setupSchema = z.object({
 const loginSchema = z.object({
   username: z.string().min(1).max(254),
   password: z.string().min(1).max(256),
+});
+
+const apiKeyLoginSchema = z.object({
+  api_key: z.string().trim().min(16).max(512),
 });
 
 const createUserSchema = z.object({
@@ -135,6 +141,9 @@ const settingsSchema = z.object({
 });
 
 export function registerAuthRoutes(app: Express): void {
+  // 20 tries per 15 minutes per address for sign-in and first-run setup.
+  const attempts = createAttemptLimiter({ max: 20, windowMs: 15 * 60 * 1000 });
+
   // ── Setup ──────────────────────────────────────────────────────────────
 
   app.get('/api/auth/setup/status', async (req: Request, res: Response) => {
@@ -143,11 +152,20 @@ export function registerAuthRoutes(app: Express): void {
     res.json({ setupRequired: !complete });
   });
 
-  app.post('/api/auth/setup', async (req: Request, res: Response) => {
+  app.post('/api/auth/setup', attempts, async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     try {
       if (await setupState.isComplete(tenantId)) {
         res.status(403).json({ error: 'Setup has already been completed and is permanently disabled' });
+        return;
+      }
+      // Whoever reaches the port first must not be able to claim the admin account. The key file
+      // is readable only by the person who started Mastyf, so it proves they own this install.
+      if (process.env['DASHBOARD_API_KEY']?.trim() && !dashboardApiKeyMatches(req.body?.api_key)) {
+        res.status(401).json({
+          error: 'Paste the dashboard API key to create the first account. It is in the file dashboard_api_key in your Mastyf home folder (~/.mastyf).',
+          apiKeyRequired: true,
+        });
         return;
       }
       const parsed = setupSchema.safeParse(req.body);
@@ -191,7 +209,18 @@ export function registerAuthRoutes(app: Express): void {
         userAgent: req.header('user-agent') || null,
       });
 
-      res.status(201).json({ success: true, userId: user.id });
+      // Sign the new administrator straight in.
+      const session = await sessionStore.create({
+        userId: user.id,
+        tenantId,
+        ipAddress: clientIp(req),
+        userAgent: req.header('user-agent') || null,
+        ttlMinutes: settings.sessionTimeoutMinutes,
+      });
+      setSessionCookies(res, session.token, session.csrfSecret, settings.sessionTimeoutMinutes);
+      await userStore.recordSuccessfulLogin(user.id, clientIp(req));
+
+      res.status(201).json({ success: true, userId: user.id, signedIn: true });
     } catch (err) {
       handleError(res, err);
     }
@@ -236,14 +265,94 @@ export function registerAuthRoutes(app: Express): void {
 
   // ── Login / logout / me ──────────────────────────────────────────────────
 
+  /** True when `presented` is this dashboard's API key (constant-time compare). */
+  function dashboardApiKeyMatches(presented: unknown): boolean {
+    const expected = process.env['DASHBOARD_API_KEY']?.trim();
+    if (!expected || typeof presented !== 'string') return false;
+    const given = presented.trim();
+    return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  }
+
+  /**
+   * Sign in with the dashboard API key ($MASTYF_HOME/dashboard_api_key, provisioned by the start
+   * scripts). Whoever holds the key already has full API access, so the session belongs to the
+   * workspace's first active administrator. Before setup has created one, the user is sent to setup.
+   */
+  async function loginWithApiKey(
+    req: Request,
+    res: Response,
+    presented: string,
+    tenantId: string,
+    ip: string,
+    userAgent: string | null,
+  ): Promise<void> {
+    if (!dashboardApiKeyMatches(presented)) {
+      await auditLog.write({
+        tenantId,
+        action: AUDIT_ACTIONS.LOGIN_FAILURE,
+        result: 'failure',
+        ipAddress: ip,
+        userAgent,
+        metadata: { reason: 'bad_api_key' },
+      });
+      res.status(401).json({ success: false, error: 'That API key does not match this dashboard' });
+      return;
+    }
+
+    let owner: Awaited<ReturnType<typeof userStore.findById>> = null;
+    for (const user of await userStore.list(tenantId)) {
+      if (user.status !== 'active') continue;
+      const access = await resolveUserAccess(user);
+      if (access.dashboardRoles.includes('admin') || access.dashboardRoles.includes('tenant-admin')) {
+        owner = user;
+        break;
+      }
+    }
+    if (!owner) {
+      res.status(409).json({
+        success: false,
+        setupRequired: true,
+        error: 'Create the first administrator account before signing in with the API key',
+      });
+      return;
+    }
+
+    const settings = await authSettingsStore.get(tenantId);
+    const session = await sessionStore.create({
+      userId: owner.id,
+      tenantId,
+      ipAddress: ip,
+      userAgent,
+      ttlMinutes: settings.sessionTimeoutMinutes,
+    });
+    setSessionCookies(res, session.token, session.csrfSecret, settings.sessionTimeoutMinutes);
+    await userStore.recordSuccessfulLogin(owner.id, ip);
+    await auditLog.write({
+      tenantId,
+      userId: owner.id,
+      username: owner.username,
+      action: AUDIT_ACTIONS.LOGIN_SUCCESS,
+      result: 'success',
+      ipAddress: ip,
+      userAgent,
+      metadata: { method: 'api_key' },
+    });
+    res.json({ success: true, mustChangePassword: false });
+  }
+
   async function loginHandler(req: Request, res: Response): Promise<void> {
     const tenantId = getTenantId(req);
     const ip = clientIp(req);
     const userAgent = req.header('user-agent') || null;
     try {
+      const apiKeyLogin = apiKeyLoginSchema.safeParse(req.body);
+      if (apiKeyLogin.success && !req.body?.username) {
+        await loginWithApiKey(req, res, apiKeyLogin.data.api_key, tenantId, ip, userAgent);
+        return;
+      }
       const parsed = loginSchema.safeParse(req.body);
       if (!parsed.success) {
-        res.status(400).json({ error: 'Username and password are required' });
+        res.status(400).json({ error: 'Enter a username and password, or the dashboard API key' });
         return;
       }
       const { username, password } = parsed.data;
@@ -347,9 +456,9 @@ export function registerAuthRoutes(app: Express): void {
     }
   }
 
-  app.post('/api/auth/login', loginHandler);
+  app.post('/api/auth/login', attempts, loginHandler);
   // Back-compat alias — the SPA's existing loginDashboard() calls /api/login.
-  app.post('/api/login', loginHandler);
+  app.post('/api/login', attempts, loginHandler);
 
   async function logoutHandler(req: Request, res: Response): Promise<void> {
     try {
@@ -381,7 +490,7 @@ export function registerAuthRoutes(app: Express): void {
     res.json({ user: req.authUser });
   });
 
-  app.post('/api/auth/change-password', requireAuth, async (req: Request, res: Response) => {
+  app.post('/api/auth/change-password', attempts, requireAuth, async (req: Request, res: Response) => {
     try {
       const parsed = changePasswordSchema.safeParse(req.body);
       if (!parsed.success) {

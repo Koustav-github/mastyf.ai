@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
+import { PageHero } from '@/components/site/PageHero';
 import { AttackSimulator } from '@/components/authority/AttackSimulator';
 import { AuthorityFlow } from '@/components/authority/AuthorityFlow';
 import { RiskModelDemo } from '@/components/authority/RiskModelDemo';
@@ -15,6 +16,7 @@ import { CeilingCalculator } from '@/components/authority/CeilingCalculator';
 import { AgentBench, AttackMatrix, DetectionChart } from '@/components/authority/Benchmarks';
 import { safeAuth } from '@/lib/safe-auth';
 import './authority.css';
+import { Ambient } from '@/components/site/Ambient';
 
 export const metadata: Metadata = {
   title: 'Mastyf Authority — research preview',
@@ -43,32 +45,29 @@ export default async function AuthorityPage() {
   const session = await safeAuth();
   return (
     <>
-      <SiteNav session={!!session} />
-      <main className="page-main auth-page">
-        <header className="page-head auth-hero">
-          <p className="eyebrow eyebrow--dot">Research preview · Open source · Mastyf Authority</p>
-          <h1 className="page-head__title">Every break‑in gets a ceiling.</h1>
-          <p className="page-head__lead">
-            Most security tries to spot attackers. Authority assumes some will get in, and makes the worst they can do a
-            small, known number: computed in advance, enforced where the data and the irreversible actions live, and
-            tested by attacking it.
-          </p>
-          <div className="page-head__actions">
-            <a href="#report" className="btn btn-primary">Get your free ceiling report<ArrowRight size={14} strokeWidth={2} aria-hidden="true" /></a>
-            <a href="#pricing" className="btn">Pricing</a>
-            <a href="#flow" className="btn">See it work</a>
-            <a href="https://github.com/mastyf-ai/mastyf-authority" className="btn" target="_blank" rel="noopener noreferrer">Read the code on GitHub</a>
-            <a href="#benchmarks" className="btn">See the benchmarks</a>
-            <Link href="/pilot" className="link-icon">Join the pilot<ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" /></Link>
-          </div>
+      <SiteNav session={!!session} overlay />
+      <PageHero
+        media="page-authority"
+        kicker="Mastyf Authority · research preview · open source"
+        title={<>Every break‑in gets a <em>ceiling.</em></>}
+        lead="Most security tries to spot attackers. Authority assumes some will get in, and makes the worst they can do a small, known number: computed in advance, enforced where the data and the irreversible actions live, and tested by attacking it."
+      >
+        <Link href="/pilot?interest=authority#contact" className="sbtn sbtn--primary">Get your free ceiling report <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>
+        <a href="#flow" className="sbtn sbtn--ghost">See it work</a>
+        <a href="https://github.com/mastyf-ai/mastyf-authority" className="sbtn sbtn--ghost" target="_blank" rel="noopener noreferrer">Code on GitHub</a>
+      </PageHero>
+      <main className="page-main auth-page" id="main">
+        <section className="auth-statband s-amb" aria-label="Results">
+          <Ambient media="amb-login" strength="soft" />
           <ul className="auth-stats">
             {STATS.map((s) => (
               <li key={s.l}><strong>{s.n}</strong><span>{s.l}</span></li>
             ))}
           </ul>
-        </header>
+        </section>
 
-        <section id="report" className="section auth-section">
+        <section id="report" className="section auth-section s-amb">
+          <Ambient media="amb-masked" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">For security teams · free for our first 10 companies</p>
             <h2 className="auth-h2">Find out the most a stolen login can take from your company</h2>
@@ -81,7 +80,8 @@ export default async function AuthorityPage() {
           <CeilingAudit />
         </section>
 
-        <section id="pilots" className="section auth-section">
+        <section id="pilots" className="section auth-section s-amb">
+          <Ambient media="amb-office" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Pilot results · shadow mode, default policy</p>
             <h2 className="auth-h2">What it did on real logs</h2>
@@ -116,7 +116,8 @@ export default async function AuthorityPage() {
           </figure>
         </section>
 
-        <section id="flow" className="section auth-section">
+        <section id="flow" className="section auth-section s-amb">
+          <Ambient media="amb-gold" strength="soft" />
           <header className="sec-head sec-head--split">
             <div>
               <p className="eyebrow">How it works · simulated from measured runs</p>
@@ -127,7 +128,8 @@ export default async function AuthorityPage() {
           <AuthorityFlow />
         </section>
 
-        <section id="behaviour" className="section auth-section">
+        <section id="behaviour" className="section auth-section s-amb">
+          <Ambient media="amb-darkweb" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Behavioural risk model · interactive</p>
             <h2 className="auth-h2">It learns what normal looks like for each person</h2>
@@ -152,7 +154,8 @@ export default async function AuthorityPage() {
           <ThinkingFilm />
         </section>
 
-        <section id="try" className="section auth-section">
+        <section id="try" className="section auth-section s-amb">
+          <Ambient media="amb-code" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Interactive</p>
             <h2 className="auth-h2">Pick an attacker and a goal</h2>
@@ -161,7 +164,8 @@ export default async function AuthorityPage() {
           <AttackSimulator />
         </section>
 
-        <section id="how" className="section auth-section">
+        <section id="how" className="section auth-section s-amb">
+          <Ambient media="amb-earth" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">How it works</p>
             <h2 className="auth-h2">Six layers that do not trust each other</h2>
@@ -173,7 +177,8 @@ export default async function AuthorityPage() {
           <LayerExplorer />
         </section>
 
-        <section id="ceiling" className="section auth-section">
+        <section id="ceiling" className="section auth-section s-amb">
+          <Ambient media="amb-support" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Damage ceiling</p>
             <h2 className="auth-h2">The worst case, as a number</h2>
@@ -185,7 +190,8 @@ export default async function AuthorityPage() {
           <CeilingCalculator />
         </section>
 
-        <section id="benchmarks" className="section auth-section">
+        <section id="benchmarks" className="section auth-section s-amb">
+          <Ambient media="amb-login" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Benchmarks</p>
             <h2 className="auth-h2">Attacked, not just tested</h2>
@@ -213,7 +219,8 @@ export default async function AuthorityPage() {
           </dl>
         </section>
 
-        <section id="pricing" className="section auth-section">
+        <section id="pricing" className="section auth-section s-amb">
+          <Ambient media="amb-masked" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Pricing</p>
             <h2 className="auth-h2">Free to run yourself. Paid when you want us in it with you.</h2>
@@ -225,7 +232,8 @@ export default async function AuthorityPage() {
           <AuthorityPricing />
         </section>
 
-        <section id="open-source" className="section auth-section">
+        <section id="open-source" className="section auth-section s-amb">
+          <Ambient media="amb-office" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Open source · research preview</p>
             <h2 className="auth-h2">Don&apos;t trust us. Read it, run it, break it.</h2>
@@ -237,7 +245,8 @@ export default async function AuthorityPage() {
           <OpenSourceCard />
         </section>
 
-        <section id="limits" className="section auth-section">
+        <section id="limits" className="section auth-section s-amb">
+          <Ambient media="amb-racks" strength="soft" />
           <div className="auth-section__head">
             <p className="eyebrow">Honest limits</p>
             <h2 className="auth-h2">What it does not cover</h2>
@@ -253,7 +262,7 @@ export default async function AuthorityPage() {
           Research preview. Results measured on test deployments and public datasets (CERT insider threat, LANL,
           AgentDojo), not yet on production traffic. The core is open source under the AGPL-3.0:{' '}
           <a href="https://github.com/mastyf-ai/mastyf-authority" target="_blank" rel="noopener noreferrer">github.com/mastyf-ai/mastyf-authority</a>
-          . Enterprise add-ons and commercial licences: <Link href="/pilot">talk to us</Link>.
+          . Enterprise add-ons and commercial licences: <Link href="/pilot?interest=authority#contact">talk to us</Link>.
         </p>
       </main>
       <SiteFooter />

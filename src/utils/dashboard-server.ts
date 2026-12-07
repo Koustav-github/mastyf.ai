@@ -23,7 +23,7 @@ import { registerFederationRoutes } from '../auth/federation/federation-routes.j
 import { DbFederationStore } from '../auth/federation/db-federation-store.js';
 import { handleNewApiRoutes } from './dashboard-new-api-routes.js';
 import { getPersistenceStore, PersistenceStore } from './persistence-store.js';
-import { attachAuthContext, requireAuth as requireDbAuth } from '../auth/auth-middleware.js';
+import { attachAuthContext, authenticateDbSessionHeaders, requireAuth as requireDbAuth } from '../auth/auth-middleware.js';
 import { PolicyWatcher } from '../policy/policy-watcher.js';
 import type { UiMcpServerConfig } from './mcp-server-config.js';
 import {
@@ -33,6 +33,7 @@ import {
 import {
   assertTenantAdminScope,
   canAccessRoute,
+  type DashboardRole,
 } from '../auth/dashboard-rbac.js';
 import { resolveTenantContext, InvalidTenantIdError, isMultiTenantModeEnabled, DEFAULT_TENANT_ID } from '../tenant/resolve-tenant.js';
 import { tenantRateLimitKey } from './redis-rate-limiter.js';
@@ -61,6 +62,7 @@ import {
 } from './db-aggregate.js';
 import { computeCostTrend, fetchCircuitBreakerStates } from './tui-sources.js';
 import { REPO_ROOT } from './security-swarm-runner.js';
+import { createHash } from 'crypto';
 import { available, unavailable, defaultPolicyPath, parseCostBudgetUsd } from './dashboard-live-data.js';
 import { cachedDashboardQuery, dashboardQueryCacheKey } from './dashboard-query-cache.js';
 import { computeBurnRatePerHour, computeProjectedMonthly } from './cost-metrics.js';
@@ -438,8 +440,12 @@ export async function startDashboardServer(
 
   function licenseStatusPayload() {
     const tier = licenseClient.getTier();
-    const upgradeUrl = licenseClient.getCloudBillingUrl() ?? null;
+    // The pricing page is where a free install upgrades; a cloud-linked install gets its own billing link.
+    const upgradeUrl = licenseClient.getCloudBillingUrl() || `${DEFAULT_CLOUD_CONSOLE_URL}/pricing`;
     const openCore = isOpenCoreEnabled();
+    // `tier` only says whether API gating is unlocked (always, on open source). Whether this
+    // install has a paid Shield plan is the control plane's answer alone.
+    const plan: 'free' | 'paid' = licenseClient.hasPaidPlan() ? 'paid' : 'free';
 
     if (!openCore && !isLicenseEnforcementEnabled()) {
       return {
@@ -452,6 +458,7 @@ export async function startDashboardServer(
         licenseStatus: 'not_enforced',
         cloudBillingUrl: null,
         upgradeUrl,
+        plan,
         features: [] as string[],
       };
     }
@@ -468,6 +475,7 @@ export async function startDashboardServer(
       licenseStatus: state?.status ?? (licensed ? 'active' : 'community'),
       cloudBillingUrl: licenseClient.getCloudBillingUrl() ?? null,
       upgradeUrl,
+      plan,
       features: state?.features ?? [],
     };
   }
@@ -508,6 +516,20 @@ export async function startDashboardServer(
 
   const auth = dashboardAuth || new DashboardAuth();
   const authRequired = dashboardEnabled && auth.requiresAuthentication();
+  if ((process.env['MASTYF_AI_AUTH_DISABLED'] || '').toLowerCase() !== 'true') {
+    // Browser sign-in creates DB-backed sessions (src/auth/session-store.ts);
+    // let every API route and the WebSocket accept them, not only /api/auth/*.
+    auth.setExternalSessionResolver(async (headers, method) => {
+      const session = await authenticateDbSessionHeaders(headers, method);
+      if (!session) return null;
+      return {
+        authenticated: true,
+        identity: session.identity,
+        roles: session.dashboardRoles as DashboardRole[],
+        sessionTenantId: session.tenantId,
+      };
+    });
+  }
 
   if (authRequired && auth.isConfigured()) {
     Logger.info('[dashboard] Dashboard authentication enabled');
@@ -548,11 +570,11 @@ export async function startDashboardServer(
       let data = '';
       req.on('data', (chunk: Buffer) => { data += chunk.toString(); });
       req.on('end', () => {
-        const result: Record<string, string> = {};
+        let result: Record<string, string> = {};
         if (data) {
           try {
-            const params = new URLSearchParams(data);
-            for (const [key, value] of params) { result[key] = value; }
+            // fromEntries defines own properties, so a "__proto__" field can't reach Object.prototype.
+            result = Object.fromEntries(new URLSearchParams(data));
           } catch { /* ignore */ }
         }
         resolve(result);
@@ -586,13 +608,66 @@ export async function startDashboardServer(
     writeJson(res, status, { error: message });
   }
 
-  function getClientIp(req: IncomingMessage): string {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (forwarded) {
-      const first = Array.isArray(forwarded) ? forwarded[0] : forwarded.split(',')[0];
-      return (first || '').trim();
+  function ipv4ToInt(ip: string): number | null {
+    const parts = ip.split('.');
+    if (parts.length !== 4) return null;
+    let n = 0;
+    for (const p of parts) {
+      if (!/^\d{1,3}$/.test(p) || Number(p) > 255) return null;
+      n = n * 256 + Number(p);
     }
-    return req.socket?.remoteAddress || 'unknown';
+    return n;
+  }
+
+  /** Exact IPs and IPv4 CIDRs from MASTYF_AI_TRUSTED_PROXIES, e.g. "10.0.0.0/8,127.0.0.1". */
+  const trustedProxyEntries = (process.env['MASTYF_AI_TRUSTED_PROXIES'] ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  function isConfiguredTrustedProxy(ip: string): boolean {
+    const addr = ip.trim().toLowerCase().replace(/^::ffff:/, '');
+    return trustedProxyEntries.some((entry) => {
+      if (!entry.includes('/')) return entry.replace(/^::ffff:/, '') === addr;
+      const [base, bitsRaw] = entry.split('/');
+      const bits = Number(bitsRaw);
+      const a = ipv4ToInt(addr);
+      const b = ipv4ToInt(base ?? '');
+      if (a === null || b === null || !Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+      const block = 2 ** (32 - bits);
+      return Math.floor(a / block) === Math.floor(b / block);
+    });
+  }
+
+  /**
+   * Client address for rate limiting and audit logs. By default this is the socket peer and
+   * X-Forwarded-For is ignored, because any client can write that header. Operators behind a
+   * reverse proxy opt in with either:
+   *   - MASTYF_AI_TRUSTED_PROXIES=<ip|cidr,...>: hops are read right to left, skipping listed
+   *     proxies; the first unlisted address is the client.
+   *   - MASTYF_AI_TRUST_PROXY=true: exactly one proxy in front; its appended (right-most) entry
+   *     is the client.
+   * A value the client wrote (left of the last trusted hop) is never returned.
+   */
+  function getClientIp(req: IncomingMessage): string {
+    const peer = req.socket?.remoteAddress || 'unknown';
+    const forwarded = req.headers['x-forwarded-for'];
+    if (!forwarded) return peer;
+    const hops = (Array.isArray(forwarded) ? forwarded.join(',') : forwarded)
+      .split(',')
+      .map((h) => h.trim())
+      .filter(Boolean);
+    if (hops.length === 0) return peer;
+
+    if (trustedProxyEntries.length > 0) {
+      if (!isConfiguredTrustedProxy(peer)) return peer;
+      for (let i = hops.length - 1; i >= 0; i--) {
+        if (!isConfiguredTrustedProxy(hops[i])) return hops[i];
+      }
+      return peer; // every hop is one of our proxies: no client address to trust
+    }
+    if (process.env['MASTYF_AI_TRUST_PROXY'] === 'true') return hops[hops.length - 1];
+    return peer;
   }
 
   function appendThreatIntelActionAudit(action: Record<string, unknown>): void {
@@ -835,7 +910,9 @@ export async function startDashboardServer(
     const scopedKey = tenantRateLimitKey(tenantId, ip);
     const attempts = apiRateLimiter.get(scopedKey) ?? 0;
     if (attempts >= limit) return false;
-    apiRateLimiter.set(scopedKey, attempts + 1);
+    // Fixed one-minute window: keep the entry's original expiry. Refreshing it on every request
+    // meant a dashboard that polls never saw its window close, so a normal session hit 429s.
+    apiRateLimiter.set(scopedKey, attempts + 1, { noUpdateTTL: true });
     return true;
   }
 
@@ -1160,7 +1237,7 @@ export async function startDashboardServer(
         method === 'GET' && (url === '/api/health' || url === '/api/gateway/bff-info');
       const authResult = publicUnauth
         ? { authenticated: true, identity: 'public' }
-        : auth.authenticate({ url, headers: req.headers, method });
+        : await auth.authenticateAsync({ url, headers: req.headers, method });
       if (!authResult.authenticated) {
         setCors();
         if (req.headers['accept']?.includes('text/html')) {
@@ -1322,6 +1399,9 @@ export async function startDashboardServer(
           const tmpPath = `${policyPath}.dashboard-${process.pid}.tmp`;
           writeFileSync(tmpPath, nextYaml.endsWith('\n') ? nextYaml : `${nextYaml}\n`, 'utf-8');
           renameSync(tmpPath, policyPath);
+          // Rule switches and deletions belong in Version history too, not only editor saves.
+          const { recordPolicyEdit } = await import('./dashboard-settings-store.js');
+          recordPolicyEdit(requestTenantId, yaml, nextYaml.endsWith('\n') ? nextYaml : `${nextYaml}\n`, authResult.identity || null);
         } catch (err) {
           writeJson(res, 500, { error: 'Failed to write policy file', details: err instanceof Error ? err.message : String(err) });
           return;
@@ -1383,6 +1463,9 @@ export async function startDashboardServer(
           const tmpPath = `${policyPath}.dashboard-${process.pid}.tmp`;
           writeFileSync(tmpPath, nextYaml.endsWith('\n') ? nextYaml : `${nextYaml}\n`, 'utf-8');
           renameSync(tmpPath, policyPath);
+          // Rule switches and deletions belong in Version history too, not only editor saves.
+          const { recordPolicyEdit } = await import('./dashboard-settings-store.js');
+          recordPolicyEdit(requestTenantId, yaml, nextYaml.endsWith('\n') ? nextYaml : `${nextYaml}\n`, authResult.identity || null);
         } catch (err) {
           writeJson(res, 500, { error: 'Failed to write policy file', details: err instanceof Error ? err.message : String(err) });
           return;
@@ -1477,6 +1560,15 @@ export async function startDashboardServer(
           writeJson(res, 400, { error: 'Policy signature validation failed', details: sigCheck.reason });
           return;
         }
+        const { recordPolicyVersion, listPolicyVersions } = await import('./dashboard-settings-store.js');
+        try {
+          // First save from the dashboard: keep the file as it was, so it can be restored.
+          if (listPolicyVersions(requestTenantId, 1).length === 0 && existsSync(policyPath)) {
+            recordPolicyVersion(requestTenantId, readFileSync(policyPath, 'utf-8'), null, 'before-first-save');
+          }
+        } catch {
+          /* history is best-effort; never block a save on it */
+        }
         try {
           mkdirSync(dirname(policyPath), { recursive: true });
           const tmpPath = `${policyPath}.dashboard-${process.pid}.tmp`;
@@ -1503,9 +1595,23 @@ export async function startDashboardServer(
         } catch {
           /* best-effort */
         }
+        let versionId: string | null = null;
+        try {
+          const savedYaml = yaml.endsWith('\n') ? yaml : `${yaml}\n`;
+          const restoredFrom = String(req.headers['x-mastyf-ai-policy-restored-from'] || '').trim();
+          versionId = recordPolicyVersion(
+            requestTenantId,
+            savedYaml,
+            authResult.identity || null,
+            restoredFrom ? 'restore' : 'save',
+          )?.id ?? null;
+        } catch {
+          /* best-effort */
+        }
         writeJson(res, 200, {
           status: 'ok',
           path: policyPath,
+          versionId,
           message: 'Policy saved; watcher reloads on file change',
         });
         const auditor = getPolicyAuditor();
@@ -1525,6 +1631,63 @@ export async function startDashboardServer(
             metadata: { user: authResult.identity, action: 'save', mode: parsePolicyConfig(parsed).policy.mode },
           });
         });
+        return;
+      }
+
+      if (url === '/api/policy/history' && method === 'GET') {
+        setCors();
+        const { listPolicyVersions, recordPolicyVersion } = await import('./dashboard-settings-store.js');
+        const policyPath = defaultPolicyPath();
+        let currentSha: string | null = null;
+        if (existsSync(policyPath)) {
+          const current = readFileSync(policyPath, 'utf-8');
+          currentSha = createHash('sha256').update(current).digest('hex');
+          // Nothing saved yet: start the history with the policy as it is on disk.
+          if (listPolicyVersions(requestTenantId, 1).length === 0) {
+            recordPolicyVersion(requestTenantId, current, null, 'before-first-save');
+          }
+        }
+        const versions = listPolicyVersions(requestTenantId).map((v) => ({ ...v, current: v.sha256 === currentSha }));
+        writeJson(res, 200, available({ versions, policyPath }));
+        return;
+      }
+
+      if (url.startsWith('/api/policy/history/') && method === 'GET') {
+        setCors();
+        const id = decodeURIComponent(url.slice('/api/policy/history/'.length));
+        const { readPolicyVersion } = await import('./dashboard-settings-store.js');
+        const version = readPolicyVersion(requestTenantId, id);
+        if (!version) {
+          writeJson(res, 404, { error: 'No saved policy version with that id' });
+          return;
+        }
+        writeJson(res, 200, available({ ...version.meta, yaml: version.yaml }));
+        return;
+      }
+
+      if (url === '/api/cost/budget' && method === 'GET') {
+        setCors();
+        const { readCostBudget } = await import('./dashboard-settings-store.js');
+        writeJson(res, 200, available({ ...readCostBudget(requestTenantId) }));
+        return;
+      }
+
+      if (url === '/api/cost/budget' && method === 'PUT') {
+        setCors();
+        const body = await readBody(req);
+        const raw = body.monthlyUsd;
+        const monthlyUsd = raw === null || raw === '' || raw === undefined ? null : Number(raw);
+        try {
+          const { writeCostBudget } = await import('./dashboard-settings-store.js');
+          const saved = writeCostBudget(
+            requestTenantId,
+            { monthlyUsd, alertAtPct: Number(body.alertAtPct) },
+            authResult.identity || null,
+          );
+          writeJson(res, 200, available({ ...saved }));
+        } catch (err) {
+          writeJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid budget' });
+        }
         return;
       }
 
@@ -1548,9 +1711,12 @@ export async function startDashboardServer(
       if (url === '/api/policy/test' && method === 'POST') {
         setCors();
         const body = await readBody(req);
-        const { policyTestRequest, runPolicyTest } = await import('../cli/policy-test.js');
+        const { policyTestRequest, runPolicyTest, runPolicyResultTest } = await import('../cli/policy-test.js');
         const policyPath = process.env['MASTYF_AI_POLICY_PATH'] || 'default-policy.yaml';
-        const result = runPolicyTest(policyTestRequest(body, policyPath));
+        const opts = policyTestRequest(body, policyPath);
+        const result = opts.result !== undefined
+          ? await runPolicyResultTest({ ...opts, result: opts.result })
+          : runPolicyTest(opts);
         writeJson(res, 200, result);
         return;
       }
@@ -2171,7 +2337,7 @@ export async function startDashboardServer(
       if (url === '/metrics') {
         setCors();
         if (auth.requiresAuthentication() && process.env['DASHBOARD_METRICS_PUBLIC'] !== 'true') {
-          const metricsAuth = auth.authenticate({ url, headers: req.headers, method });
+          const metricsAuth = await auth.authenticateAsync({ url, headers: req.headers, method });
           if (!metricsAuth.authenticated) {
             writeJson(res, 401, { error: 'Authentication required for metrics' });
             return;
@@ -2208,7 +2374,8 @@ export async function startDashboardServer(
         setCors();
         const ah = req.headers['authorization'];
         if (ah) {
-          const m = ah.match(/^Bearer\s+(.+)$/i);
+          // `\s+(\S.*)` cannot overlap, so a header of many tabs/spaces can't cause backtracking.
+          const m = ah.match(/^Bearer\s+(\S.*)$/i);
           if (m) auth.logout(m[1]);
         }
         const logoutCookies = auth.parseCookies(
@@ -3247,10 +3414,17 @@ export async function startDashboardServer(
           const pricingModel = active
             ? `${active.displayName} (${active.source})`
             : 'per-call stored rates';
-          const budgetUsd = parseCostBudgetUsd();
+          const { readCostBudget, budgetForWindow } = await import('./dashboard-settings-store.js');
+          const budget = readCostBudget(requestTenantId);
+          const budgetUsd = budgetForWindow(budget.monthlyUsd, windowDays);
           const budgetAlerts: string[] = [];
-          if (budgetUsd != null && totalCost != null && totalCost > budgetUsd) {
-            budgetAlerts.push(`Spend $${totalCost.toFixed(4)} exceeds budget $${budgetUsd.toFixed(2)}`);
+          if (budgetUsd != null && totalCost != null) {
+            const pct = (totalCost / budgetUsd) * 100;
+            if (pct >= 100) {
+              budgetAlerts.push(`Spend $${totalCost.toFixed(4)} is over the budget of $${budgetUsd.toFixed(2)} for this period`);
+            } else if (pct >= budget.alertAtPct) {
+              budgetAlerts.push(`Spend is at ${pct.toFixed(0)}% of the budget for this period (alert at ${budget.alertAtPct}%)`);
+            }
           }
           writeJson(res, 200, available({
             serverReports: reps,
@@ -3258,6 +3432,9 @@ export async function startDashboardServer(
             projectedMonthly,
             burnRatePerHour,
             budgetUsd,
+            budgetMonthlyUsd: budget.monthlyUsd,
+            budgetAlertAtPct: budget.alertAtPct,
+            budgetSource: budget.source,
             budgetAlerts,
             pricingModel,
             costCoverage: displayCoverage,
@@ -4113,6 +4290,65 @@ export async function startDashboardServer(
         });
         if (handled) return;
       }
+      if (url === '/api/integrations/status' && method === 'GET') {
+        setCors();
+        // Which outbound integrations are switched on. Read from the environment the exporters and
+        // alerters use; names and booleans only, never a URL, token or password.
+        const env = (k: string) => (process.env[k] ?? '').trim();
+        const on = (k: string) => env(k) === 'true';
+        const { getSlackWebhookUrl, getPagerDutyRoutingKey } = await import('../alerting/alert-env.js');
+        writeJson(res, 200, available({
+          siem: {
+            enabled: on('MASTYF_AI_SIEM_ENABLED') || on('MASTYF_AI_SIEM_EXPORT_ENABLED'),
+            protocol: env('MASTYF_AI_SIEM_PROTOCOL') || env('MASTYF_AI_SIEM_EXPORT_FORMAT') || null,
+            endpointConfigured: Boolean(env('MASTYF_AI_SIEM_ENDPOINT') || env('MASTYF_AI_SIEM_EXPORT_PATH')),
+            connectors: {
+              splunk: on('MASTYF_AI_SIEM_SPLUNK_ENABLED'),
+              elastic: on('MASTYF_AI_SIEM_ELASTIC_ENABLED'),
+              otel: on('MASTYF_AI_SIEM_OTEL_ENABLED'),
+              file: on('MASTYF_AI_SIEM_EXPORT_ENABLED'),
+            },
+          },
+          alerts: {
+            slack: Boolean(getSlackWebhookUrl()),
+            pagerduty: Boolean(getPagerDutyRoutingKey()),
+            generic: Boolean(env('ALERT_GENERIC_WEBHOOK')),
+          },
+        }));
+        return;
+      }
+
+      if (url === '/api/agents/inventory' && method === 'GET') {
+        setCors();
+        const { scanAgentInventory } = await import('../auto-discovery/agent-inventory.js');
+        writeJson(res, 200, available({ ...scanAgentInventory() }));
+        return;
+      }
+
+      // The protection switch (src/connect/protection.ts). Turning it on edits the MCP settings of the
+      // agents on this machine, so it is admin-only; turning it off restores them.
+      if (url === '/api/protection' && (method === 'GET' || method === 'POST')) {
+        setCors();
+        const { getProtectionService } = await import('../connect/protection.js');
+        const { resolveMastyfAiInstallRoot } = await import('./mastyf-ai-package-root.js');
+        const protection = getProtectionService(resolveMastyfAiInstallRoot());
+        try {
+          if (method === 'GET') {
+            writeJson(res, 200, available({ ...protection.status() }));
+            return;
+          }
+          const body = await readBody(req);
+          if (typeof body.enabled !== 'boolean') {
+            writeJson(res, 400, { error: 'enabled must be true or false' });
+            return;
+          }
+          writeJson(res, 200, available({ ...(body.enabled ? protection.enable() : protection.disable()) }));
+        } catch (err: unknown) {
+          writeJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+
       if (url === '/api/onboarding/status' && method === 'GET') {
         setCors();
         const { getOnboardingStatus } = await import('./server-registry.js');
@@ -4707,7 +4943,7 @@ export async function startDashboardServer(
       if (url === '/api/compliance/evidence/generate' && method === 'POST') {
         setCors();
         try {
-          const c = getAgenticContainer();
+          const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
           if (!c) {
             writeJson(res, 503, unavailable({ artifact: null }, 'Agentic services not initialized'));
             return;
@@ -5213,7 +5449,7 @@ export async function startDashboardServer(
       // ── Agentic AI: Action endpoints (POST) ──────────────────────
       if (url === '/api/agentic/policy-gen/start-observation' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ instance: null }, 'Agentic services not initialized')); return; }
         const window = c.behaviorCollector.startWindow();
         writeJson(res, 200, { ok: true, windowId: window.windowId, message: `Observation started. Tools being recorded. Use 'generate policy' once enough calls observed.` });
@@ -5222,7 +5458,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/policy-gen/stop-observation' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const window = c.behaviorCollector.finalizeWindow();
         if (!window) { writeJson(res, 400, { ok: false, error: 'No active observation to stop' }); return; }
@@ -5232,7 +5468,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/policy-gen/generate' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const windows = c.behaviorCollector.getHistory();
         if (windows.length === 0) { writeJson(res, 400, { ok: false, error: 'No observation data. Start an observation first.' }); return; }
@@ -5245,7 +5481,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/prompt-injection/scan' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const body = await readBody(req);
         const toolName = String(body.toolName || '').trim();
         const args = (body.arguments || body.args || {}) as Record<string, unknown>;
@@ -5268,7 +5504,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/honeypot/deploy' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const body = await readBody(req);
         const instance = c.honeypotManager.deploy({
@@ -5283,7 +5519,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/red-team/run' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const body = await readBody(req);
         const count = Number(body.attackCount) || 50;
@@ -5295,7 +5531,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/trust/register' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const body = await readBody(req);
         c.trustProtocol.registerAgent({
@@ -5309,7 +5545,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/supply-chain/verify' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const body = await readBody(req);
         const pkg = String(body.packageName || '');
         const ver = String(body.version || 'latest');
@@ -5327,7 +5563,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/drift/capture-baseline' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const body = await readBody(req);
         const sn = String(body.serverName || 'filesystem');
@@ -5357,7 +5593,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/status' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (c) {
           const metrics = c.telemetry.getMetrics(c.taskQueue.getStats());
           writeJson(res, 200, {
@@ -5396,7 +5632,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/tasks' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ stats: null }, 'Agentic services not initialized')); return; }
         writeJson(res, 200, available(c.taskQueue.getStats()));
         return;
@@ -5404,7 +5640,7 @@ export async function startDashboardServer(
 
       if (url.startsWith('/api/agentic/tasks/') && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const match = url.match(/\/api\/agentic\/tasks\/([^/]+)\/(approve|deny)$/);
         if (!match) { writeJson(res, 400, { error: 'Invalid task action' }); return; }
         if (!c) { writeJson(res, 200, { success: false, error: 'Agentic services not initialized' }); return; }
@@ -5415,7 +5651,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/policy-gen/status' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (c) {
           const summary = c.behaviorCollector.getSummary();
           writeJson(res, 200, { active: c.behaviorCollector.isActive(), currentObservation: summary, historicalWindows: c.behaviorCollector.getHistory().length });
@@ -5427,7 +5663,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/policy-gen/generated' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (c) {
           const windows = c.behaviorCollector.getHistory();
           if (windows.length > 0) {
@@ -5446,7 +5682,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/prompt-injection/stats' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ stats: null }, 'Agentic services not initialized')); return; }
         writeJson(res, 200, available(c.promptInjectionDetector.getStats()));
         return;
@@ -5454,7 +5690,7 @@ export async function startDashboardServer(
 
       if (url.startsWith('/api/agentic/threat-prediction/') && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const serverName = decodeURIComponent(url.replace('/api/agentic/threat-prediction/', ''));
         if (!c || !serverName) {
           writeJson(res, 200, { available: false, serverName, error: 'Agentic services not initialized' });
@@ -5500,7 +5736,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/audit' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const u = new URL(req.url || url, 'http://localhost');
         const limit = Math.min(200, Math.max(1, parseInt(u.searchParams.get('limit') || '50', 10)));
         if (!c) {
@@ -5516,7 +5752,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/decisions' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const u = new URL(req.url || url, 'http://localhost');
         const limit = Math.min(200, Math.max(1, parseInt(u.searchParams.get('limit') || '50', 10)));
         if (!c) {
@@ -5529,7 +5765,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/tasks/detail' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) {
           writeJson(res, 503, unavailable({ stats: null, pendingApprovals: [], tasks: [] }, 'Agentic services not initialized'));
           return;
@@ -5543,7 +5779,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/scheduler/status' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ tasks: [] }, 'Agentic services not initialized')); return; }
         writeJson(res, 200, available({ tasks: c.agenticScheduler.getStatus() }));
         return;
@@ -5551,7 +5787,7 @@ export async function startDashboardServer(
 
       if (url === '/api/compliance/posture' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (c) {
           const frameworks = ['soc2', 'hipaa', 'pci-dss', 'fedramp', 'iso27001'] as const;
           const bundles = await Promise.all(frameworks.map(f => c.complianceEvidence.run(f)));
@@ -5576,7 +5812,7 @@ export async function startDashboardServer(
 
       if (url.startsWith('/api/compliance/evidence/') && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const framework = url.split('/').pop() as string;
         if (c) {
           const posture = c.controlMapper.evaluate(framework as any, [], []);
@@ -5589,7 +5825,7 @@ export async function startDashboardServer(
 
       if (url.startsWith('/api/agentic/drift/') && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const serverName = url.replace('/api/agentic/drift/', '');
         if (c && serverName) {
           const baselines = c.driftDetector.getBaselines(serverName);
@@ -5602,7 +5838,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/red-team/results' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ status: null }, 'Agentic services not initialized')); return; }
         const attacks = c.attackGenerator.generateAllAttacks();
         writeJson(res, 200, available({ status: 'available', attackCount: attacks.length, categories: [...new Set(attacks.map((a: any) => a.category))] }));
@@ -5611,7 +5847,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/threat-mesh/status' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (c) {
           writeJson(res, 200, c.threatMeshNode.getStats());
         } else {
@@ -5622,7 +5858,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/honeypots' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (c) {
           writeJson(res, 200, { summary: c.honeypotManager.getSummary(), honeypots: c.honeypotManager.getAll() });
         } else {
@@ -5633,7 +5869,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/trust/sessions' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (c) {
           writeJson(res, 200, { sessions: c.trustProtocol.getActiveSessions(), registry: c.trustProtocol.getTrustRegistry(), stats: c.trustProtocol.getStats() });
         } else {
@@ -5644,7 +5880,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/supply-chain/status' && method === 'GET') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ status: null, modules: [] }, 'Agentic services not initialized')); return; }
         writeJson(res, 200, available({ status: 'available', modules: ['signature-verifier', 'typo-squat-detector', 'dependency-confusion-detector'] }));
         return;
@@ -5653,7 +5889,7 @@ export async function startDashboardServer(
       // ── Agentic AI: Additional POST handlers for frontend ────────
       if (url === '/api/agentic/trust-score/compute' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         const sn = String(b.serverName || 'unknown');
         if (!c) { writeJson(res, 503, unavailable({ score: null }, 'Agentic services not initialized')); return; }
@@ -5664,7 +5900,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/dlp/scan' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         const respText = String(b.responseText || '');
         if (!respText) { writeJson(res, 400, { available: false, error: 'responseText required', dataSources: [] }); return; }
@@ -5676,7 +5912,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/certification/certify' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const serverName = String(b.serverName || '').trim();
@@ -5715,7 +5951,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/fuzzer/run' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const blockFn = (_m: string, _p: Record<string, unknown>) => ({ blocked: true, reason: 'No live policy decision function provided to dashboard fuzzer' });
         c.protocolFuzzer.runFuzzer(blockFn);
@@ -5725,7 +5961,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/sla/check' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         const sn = String(b.serverName || '').trim();
         const tn = String(b.toolName || '').trim();
@@ -5747,7 +5983,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/playbook/run' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         if (!c) { writeJson(res, 500, { error: 'Agentic services not initialized' }); return; }
         const trigger = String(b.trigger || '').trim();
@@ -5761,7 +5997,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/reputation/get' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         const agentId = String(b.agentId || '').trim();
         if (!agentId) { writeJson(res, 400, { error: 'agentId required' }); return; }
@@ -5776,7 +6012,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/harden/analyze' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         const sn = String(b.serverName || '').trim();
         if (!sn) { writeJson(res, 400, { error: 'serverName required' }); return; }
@@ -5787,7 +6023,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/collusion/detect' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ alerts: [] }, 'Agentic services not initialized')); return; }
         const fleetAlerts = c.industryStore.listFleetChainAlerts(undefined, 50, requestTenantId);
         const chainEvents = c.industryStore.listChainEvents(requestTenantId, 200);
@@ -5811,7 +6047,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/rl/thompson' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         const agentId = String(b.agentId || '').trim();
         if (!agentId) { writeJson(res, 400, { error: 'agentId required' }); return; }
@@ -5822,7 +6058,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/rl/bandit' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         if (!c) { writeJson(res, 503, unavailable({ decision: null }, 'Agentic services not initialized')); return; }
         const serverType = String(b.serverType || '').trim();
@@ -5836,7 +6072,7 @@ export async function startDashboardServer(
 
       if (url === '/api/agentic/rl/sarsa' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         if (!c) { writeJson(res, 503, unavailable({ decision: null }, 'Agentic services not initialized')); return; }
         const parameter = String(b.parameter || '').trim();
@@ -5856,7 +6092,7 @@ export async function startDashboardServer(
       // ── Agentic AI: LLM Analysis ────────────────────────────────
       if (url === '/api/agentic/llm-analyze' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         const b = await readBody(req).catch(() => ({})) as Record<string, unknown>;
         const requiredFields = ['trustGrade', 'trustScore', 'blockedCount', 'compliancePct', 'activeSessions', 'decoyActive', 'meshSignatures', 'isObserving', 'policyCalls'];
         const missing = requiredFields.filter((field) => !(field in b));
@@ -5917,7 +6153,7 @@ Please write a 2-3 sentence summary of what these metrics mean. Also write a sho
 
       if (url === '/api/agentic/rl/reinforce' && method === 'POST') {
         setCors();
-        const c = getAgenticContainer();
+        const c = (await ensureAgenticContainer()) ?? getAgenticContainer();
         if (!c) { writeJson(res, 503, unavailable({ strategy: null }, 'Agentic services not initialized')); return; }
         writeJson(res, 200, c.reinforceFuzzer.select());
         return;
@@ -5958,6 +6194,15 @@ Please write a 2-3 sentence summary of what these metrics mean. Also write a sho
       return;
     }
     server.listen(port, bindHost, () => {
+      // Resume watching if the user left protection on. Never in tests: it edits real agent settings.
+      if (!process.env.VITEST && process.env.NODE_ENV !== 'test') {
+        void import('../connect/protection.js')
+          .then(async ({ getProtectionService }) => {
+            const { resolveMastyfAiInstallRoot } = await import('./mastyf-ai-package-root.js');
+            getProtectionService(resolveMastyfAiInstallRoot()).start();
+          })
+          .catch((err: unknown) => Logger.warn(`[protection] not started: ${err instanceof Error ? err.message : String(err)}`));
+      }
       server.removeListener('error', onError);
       Logger.info(`[dashboard] Listening on http://${bindHost}:${port}/ (set DASHBOARD_BIND=0.0.0.0 to expose)`);
       resolve(port);

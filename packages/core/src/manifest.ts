@@ -70,10 +70,15 @@ function ensureSecretDir(): void {
 
 function readOrCreateFileSecret(): string {
   ensureSecretDir();
-  if (!existsSync(SECRET_PATH)) {
-    const secret = randomBytes(32).toString("hex");
-    writeFileSync(SECRET_PATH, secret, { mode: 0o600 });
-    return secret;
+  // Try to create the secret first instead of checking whether it exists: 'wx' only succeeds
+  // if nothing is there, so there is no gap between a check and the write, two processes
+  // can't each write a different secret, and a planted symlink isn't followed.
+  const fresh = randomBytes(32).toString("hex");
+  try {
+    writeFileSync(SECRET_PATH, fresh, { mode: 0o600, flag: "wx" });
+    return fresh;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
   }
   const secret = readFileSync(SECRET_PATH, "utf8").trim();
   if (secret.length < MIN_SECRET_LENGTH) {

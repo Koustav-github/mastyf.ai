@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { LegacyDocsRedirect } from '@/components/docs/LegacyDocsRedirect';
 import { DOC_TOPICS, docHref } from '@/components/docs/topics';
+import { MediaBanner } from '@/components/site/MediaBanner';
+import { Ambient } from '@/components/site/Ambient';
 
 export const metadata: Metadata = {
   title: 'Docs — Mastyf',
@@ -14,7 +16,9 @@ export default function DocsIndexPage() {
   return (
     <main id="main" className="docs__main">
       <LegacyDocsRedirect />
-      <header className="docs__intro">
+      <MediaBanner media="page-docs" label="Documentation" />
+      <header className="docs__intro s-amb">
+        <Ambient media="amb-docs" strength="soft" />
         <h1>Documentation</h1>
         <p>How Mastyf enforces policy on agent tool calls, how to connect your agent, and how to run it.</p>
       </header>

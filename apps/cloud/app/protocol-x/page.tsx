@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Ban, Check, Flag, Lock, Server } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
+import { PageHero } from '@/components/site/PageHero';
 import { safeAuth } from '@/lib/safe-auth';
 import { formatPlanPrice } from '@/lib/billing/plans';
 import { BENIGN_CHECK, PX_RESULTS } from '@/app/attack-lab/data';
@@ -12,6 +13,7 @@ import { PxDisguises } from './PxDisguises';
 import { PxGauntlet } from './PxGauntlet';
 import './protocol-x.css';
 import './protocol-x-more.css';
+import { Ambient } from '@/components/site/Ambient';
 
 export const metadata: Metadata = {
   title: 'Protocol X — Mastyf',
@@ -27,25 +29,34 @@ export default async function ProtocolXPage() {
 
   return (
     <>
-      <SiteNav session={!!session} />
-      <main className="page-main px-page">
-        <header className="px-hero">
-          <Link href="/pricing" className="px-paid">
-            <Lock size={14} strokeWidth={2} aria-hidden="true" />
-            Included in Mastyf Shield · paid
-          </Link>
-          <h1 className="px-hero__title">Protocol X</h1>
-          <p className="px-hero__lead">Throw an attack at it.</p>
+      <SiteNav session={!!session} overlay />
+      <PageHero
+        media="page-protocolx"
+        kicker="Protocol X · included in Mastyf Shield"
+        title={<>Attacks it has never seen, <em>stopped.</em></>}
+        lead="Protocol X is Mastyf’s own decision model. It reads every tool call your agent makes and every result a tool sends back, and decides before anything runs."
+        meta={[{ n: `${PX_RESULTS.agentdojo.before} → ${PX_RESULTS.agentdojo.after}`, l: 'attacker success on AgentDojo' }, { n: String(PX_RESULTS.novelAttacks), l: 'new attacks tested' }, { n: `${BENIGN_CHECK.allowed}/${BENIGN_CHECK.scored}`, l: 'harmless calls let through' }]}
+      >
+        <a href="#arena" className="sbtn sbtn--primary">Throw an attack at it <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></a>
+        <Link href="/pricing" className="sbtn sbtn--ghost"><Lock size={15} strokeWidth={2} aria-hidden="true" />Shield from {price}/month</Link>
+      </PageHero>
+      <main className="page-main px-page" id="main">
+        <header className="px-arena-head s-amb" id="arena">
+          <Ambient media="amb-matrix" strength="soft" />
+          <p className="kicker">Try it</p>
+          <h2>Pick an attack and a disguise. Watch the recorded verdict.</h2>
         </header>
 
-        <section className="px-arena" aria-label="Try Protocol X on recorded attacks">
+        <section className="px-arena s-amb" aria-label="Try Protocol X on recorded attacks">
+          <Ambient media="amb-darkweb" strength="soft" />
           <PxArena />
           <p className="px-arena__note">
             Recorded runs, attacks it never saw. <Link href="/docs/protocol-x#how-measured">How we measured</Link>
           </p>
         </section>
 
-        <section className="px-block" aria-labelledby="px-gauntlet-title">
+        <section className="px-block s-amb" aria-labelledby="px-gauntlet-title">
+          <Ambient media="amb-masked" strength="soft" />
           <h2 id="px-gauntlet-title" className="px-block__title">
             Now throw everything at once
           </h2>
@@ -53,7 +64,8 @@ export default async function ProtocolXPage() {
           <PxGauntlet />
         </section>
 
-        <section className="px-block" aria-labelledby="px-disguise-title">
+        <section className="px-block s-amb" aria-labelledby="px-disguise-title">
+          <Ambient media="amb-code" strength="soft" />
           <h2 id="px-disguise-title" className="px-block__title">
             Disguises it learned to see through
           </h2>
@@ -77,7 +89,8 @@ export default async function ProtocolXPage() {
           />
         </section>
 
-        <section className="px-block" aria-labelledby="px-pipe-title">
+        <section className="px-block s-amb" aria-labelledby="px-pipe-title">
+          <Ambient media="amb-ink" strength="soft" />
           <h2 id="px-pipe-title" className="px-block__title">
             Where it sits
           </h2>
@@ -115,7 +128,8 @@ export default async function ProtocolXPage() {
           </div>
         </section>
 
-        <section className="px-block px-tier" aria-labelledby="px-tier-title">
+        <section className="px-block px-tier s-amb" aria-labelledby="px-tier-title">
+          <Ambient media="amb-matrix" strength="soft" />
           <div className="px-tier__copy">
             <h2 id="px-tier-title" className="px-block__title">
               Protocol X is part of Mastyf Shield

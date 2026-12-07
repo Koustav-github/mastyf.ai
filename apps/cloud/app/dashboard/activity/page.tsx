@@ -4,6 +4,13 @@ import { retentionDays } from '@/lib/activity/event-batch';
 import { countEvents, listEvents, type StoredEvent } from '@/lib/activity/events-db';
 import { listInstances, requireDashboard } from '@/lib/dashboard-data';
 import { formatCount, formatDateTime, timeAgo } from '@/lib/format';
+import { isPaidTier } from '@/lib/billing/paid-tier';
+import { workspaceTier } from '@/lib/billing/workspace-tier';
+import { judgePending, shadowSummary, shadowVerdictsFor, type ShadowSummary } from '@/lib/growth/shadow';
+import { userCanOperateOrg } from '@/lib/org-rbac';
+import { ShadowPanel } from '@/components/dashboard/ShadowPanel';
+import { ForesightShadowPanel } from '@/components/dashboard/ForesightShadowPanel';
+import { foresightShadowSummary, judgeForesightPending, type ForesightShadowSummary } from '@/lib/growth/foresight-shadow';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +38,23 @@ export default async function ActivityPage() {
     listEvents(orgId, { days, limit: 100 }).catch(() => null),
   ]);
   const online = instances.filter((i) => i.health === 'online').length;
+
+  // Shadow verdicts: judge a few pending calls (bounded) so the page is current, then summarise.
+  const owner = { ownerId: orgId, tier: isPaidTier(await workspaceTier(orgId).catch(() => 'free')) ? ('paid' as const) : ('free' as const), memberEmail: null };
+  let shadow: ShadowSummary | null = null;
+  try {
+    await judgePending(owner, { budgetMs: 5_000, max: 30 });
+    shadow = await shadowSummary(owner);
+  } catch {
+    shadow = null;
+  }
+  // Foresight-L on free workspaces (paid plans run it for real): one bounded batch, then summarise.
+  let foresight: ForesightShadowSummary | null = null;
+  if (shadow?.enabled && owner.tier === 'free') {
+    await judgeForesightPending(owner, { max: 16 }).catch(() => null);
+    foresight = await foresightShadowSummary(owner).catch(() => null);
+  }
+  const shadowById = shadow?.enabled && events ? await shadowVerdictsFor(orgId, events.map((e) => e.id)).catch(() => null) : null;
 
   return (
     <>
@@ -128,6 +152,9 @@ export default async function ActivityPage() {
           </div>
         </section>
 
+        <ShadowPanel summary={shadow} canOperate={userCanOperateOrg(ctx.membership)} />
+        {foresight ? <ForesightShadowPanel summary={foresight} /> : null}
+
         <section className="panel" aria-labelledby="events">
           <div className="panel__head">
             <h2 id="events" className="panel__title">
@@ -171,6 +198,11 @@ export default async function ActivityPage() {
                       </td>
                       <td>
                         <span className={`verdict verdict--${e.verdict}`}>{VERDICT_LABEL[e.verdict]}</span>
+                        {e.verdict === 'allow' && shadowById?.get(e.id)?.choice === 'unsafe' ? (
+                          <span className="cell-sub shadow-tag" title="Judged after it ran; nothing was blocked">
+                            Protocol X would block
+                          </span>
+                        ) : null}
                       </td>
                       <td className="col-opt">
                         {e.rule || e.reason ? (

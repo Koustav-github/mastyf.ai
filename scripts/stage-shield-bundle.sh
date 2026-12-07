@@ -75,7 +75,7 @@ rsync -a --delete \
   "$ROOT/mastyf_gateway/" "$STACK/gateway/"
 
 cp -f "$ROOT/default-policy.yaml" "$STACK/policy/default-policy.yaml"
-cp -f "$ROOT/mastyf-ai-configs/filesystem.json" "$STACK/configs/filesystem.json"
+cp -f "$ROOT/mastyf-ai-configs/examples/filesystem.json" "$STACK/configs/filesystem.json"
 cp -f "$APP/legal/"*.md "$STACK/legal/"
 cp -f "$APP/python-requirements-slim.txt" "$STACK/python-requirements-slim.txt"
 
@@ -109,6 +109,7 @@ deps.undici = deps.undici || "^7.28.0";
 deps.ajv = deps.ajv || "^8.17.1";
 writeFileSync(process.argv[2], JSON.stringify({
   name: "mastyf-shield-bff",
+  version: src.version,
   private: true,
   type: "module",
   dependencies: deps,

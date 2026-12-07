@@ -63,10 +63,18 @@ Limits: **100 req/hour** (badge), **10 req/min** (deep-scan), **30 req/hour** (r
 Vercel serverless cannot spawn subprocesses for live MCP scans. Production flow:
 
 1. `POST /api/v1/deep-scan/{package}` returns **202** with `jobId` and `pollUrl` (requires API key with `deep-scan:run` scope).
-2. Run [`apps/cloud/scripts/deep-scan-worker.mjs`](../scripts/deep-scan-worker.mjs) on a long-lived Node host (Railway, K8s, VM) with the same `DATABASE_URL`.
+2. The scan worker ([`apps/cloud/scripts/scan-worker.ts`](../scripts/scan-worker.ts)) runs queued jobs with the same `DATABASE_URL`: `npx tsx scripts/scan-worker.ts` (poll) or `--drain` (until the queue is empty).
 3. Poll `GET /api/v1/deep-scan/jobs/{jobId}` until `status` is `done` or `failed`.
 
-Apply migration `012_deep_scan_jobs.sql` via `pnpm cloud:migrate:prod`.
+Apply migrations `012_deep_scan_jobs.sql` and `023_certified_v2.sql` via `pnpm cloud:migrate:prod`.
+
+### Certified v2: nightly re-scan and live sandbox probe
+
+- **Nightly job.** Vercel Cron calls `/api/v1/cron/certified-rescan` at 02:00 IST (`vercel.json`). It discovers new MCP servers (official MCP Registry, Docker Hub `mcp/`, popular npm MCP packages), records the latest version every registry reports (the Certified list reads it from the database; it never calls registries per page view), scores new releases and newly discovered servers for ~4 minutes, and queues the rest for the scan worker. Setting `CRON_SECRET` is recommended; without it the route accepts only Vercel Cron's user agent. Either way a database lock allows one run per 20 hours. With the secret, `?force=1` runs it again immediately.
+- **Tables.** Certified creates its tables on first use if migrations `023`/`024` were not applied (idempotent `IF NOT EXISTS` statements, recorded in `_cloud_migrations`). Running `pnpm cloud:migrate:prod` is still the normal path.
+- **Live sandbox probe.** `.github/workflows/certified-live-probe.yml` runs the scan worker nightly at 03:00 IST on a disposable GitHub runner. It installs each queued MCP server release, runs it as an unprivileged user with planted fake credentials, blocks that user's network with iptables, and records what the server did. Add the repository secret `CERTIFIED_DATABASE_URL`. Never run the live probe on a machine that holds anything else.
+- **Alerts** need `RESEND_API_KEY` (already used for team emails).
+- **Dispute review.** Set `MASTYF_CERTIFIED_REVIEWERS` to a comma-separated list of reviewer emails; they resolve disputes with `PATCH /api/v1/certified/disputes/{id}`.
 
 ### Public website deep scan (sync mode)
 

@@ -1,9 +1,11 @@
 import { Metadata } from 'next';
 import { SiteNav } from '@/components/SiteNav';
+import { PageHero } from '@/components/site/PageHero';
 import { SiteFooter } from '@/components/SiteFooter';
 import { IIT_KGP } from '@/lib/iit-kharagpur';
 import { safeAuth } from '@/lib/safe-auth';
 import './funding.css';
+import { Ambient } from '@/components/site/Ambient';
 
 export const metadata: Metadata = {
   title: 'Funding and support — Mastyf',
@@ -15,15 +17,12 @@ export default async function FundingPage() {
 
   return (
     <>
-      <SiteNav session={!!session} />
+      <SiteNav session={!!session} overlay />
+      <PageHero media="page-funding" size="compact" kicker="Mastyf Labs" title="Funding and support" lead="The institutions and programmes that back Mastyf’s work." />
       <main className="page-main">
-        <header className="page-head">
-          <p className="eyebrow">Mastyf Labs</p>
-          <h1 className="page-head__title">Funding and support</h1>
-          <p className="page-head__lead">The institutions and programmes that back Mastyf&apos;s work.</p>
-        </header>
 
-        <section className="section section--flush-top funding-backer" id="iit-kharagpur" aria-labelledby="iit-kharagpur-title">
+        <section className="section section--flush-top funding-backer s-amb" id="iit-kharagpur" aria-labelledby="iit-kharagpur-title">
+          <Ambient media="amb-earth" strength="soft" />
           <div className="funding-backer__head">
             <div className="funding-backer__text">
               <p className="eyebrow">Seed fund</p>
