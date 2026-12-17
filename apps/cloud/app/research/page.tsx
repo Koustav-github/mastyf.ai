@@ -17,14 +17,17 @@ import {
   SSRN_PAPER_URL,
   ZENODO_DOI,
   ZENODO_URL,
-  FORESIGHT_REPORT,
 } from '@/lib/product-links';
 import { safeAuth } from '@/lib/safe-auth';
+import { GUARD_RETEST } from '@/lib/measured';
+import { CurrentResults } from '@/components/foresight/CurrentResults';
+import '../foresight/foresight.css';
+import { OpenArchiveOnHash } from '@/components/research/OpenArchiveOnHash';
 
 export const metadata: Metadata = {
-  title: 'Research — Mastyf',
+  title: 'Results and research: the numbers to trust | Mastyf',
   description:
-    'Mastyf research: the Foresight-L benchmark report (December 2026) and the Capability-Mediated Perimeters preprint, open access, by Rudraneel Das.',
+    'Foresight-L\u2019s current, dated results in one table, how we test (independent benchmarks, pass rules written before each run), and our research archive with corrections.',
 };
 
 export default async function ResearchPage() {
@@ -36,55 +39,38 @@ export default async function ResearchPage() {
       <PageHero
         media="page-research"
         size="compact"
-        kicker="Research · open access"
-        title="Measured, with the method published."
-        lead="Our models and the security layer around them are evaluated in public: benchmark results, formal invariants and limitations, all open access."
+        kicker="Results and research"
+        title="The numbers to trust."
+        lead="One table of current, dated results for the product you can buy today. Everything else on this page is older research, kept for the record."
       >
-        <a href="#foresight-report" className="sbtn sbtn--primary">Latest: Foresight-L benchmarks <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></a>
-        <a href="#paper" className="sbtn sbtn--ghost">Capability-Mediated Perimeters</a>
+        <a href="#current" className="sbtn sbtn--primary">Current results <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></a>
+        <Link href="/foresight/results" className="sbtn sbtn--ghost">Full results for evaluators</Link>
       </PageHero>
       <main className="page-main" id="main">
-        <section id="foresight-report" className="section rs-feature s-amb" aria-labelledby="rs-feature-title">
-          <Ambient media="amb-gold" strength="soft" />
-          <div className="rs-feature__card">
-            <p className="kicker">Technical report · {FORESIGHT_REPORT.date} · Version 1.0</p>
-            <h2 id="rs-feature-title">{FORESIGHT_REPORT.title}</h2>
-            <p className="rs-feature__lead">
-              How well can a model judge an AI agent&apos;s next action before it runs? Foresight-L is evaluated on 5,471 sessions
-              from real agents, on applications it had never seen, on live systems and against blind human labels, and compared
-              with open guard models and a general 8B model trained on the same data.
-            </p>
-            <dl className="rs-feature__nums">
-              <div><dt>92.9</dt><dd>AUROC on apps it had never seen</dd></div>
-              <div><dt>37.5–60.9</dt><dd>open guard models, same sessions</dd></div>
-              <div><dt>87–96</dt><dd>against blind human labels</dd></div>
-              <div><dt>6 · 2 · 0</dt><dd>won, tied, lost vs an 8B model</dd></div>
-            </dl>
-            <dl className="facts">
-              <div><dt>Author</dt><dd>Rudraneel Das</dd></div>
-              <div><dt>DOI</dt><dd><a href={FORESIGHT_REPORT.url} target="_blank" rel="noopener noreferrer">{FORESIGHT_REPORT.doi}</a></dd></div>
-              <div><dt>License</dt><dd>{FORESIGHT_REPORT.license}, open access</dd></div>
-            </dl>
-            <div className="page-head__actions">
-              <a href="#foresight-reader" className="sbtn sbtn--primary"><BookOpen size={15} strokeWidth={2} aria-hidden="true" />Read online</a>
-              <a href={FORESIGHT_REPORT.pdf} download className="sbtn sbtn--line"><Download size={15} strokeWidth={2} aria-hidden="true" />Download PDF</a>
-              <a href={FORESIGHT_REPORT.record} target="_blank" rel="noopener noreferrer" className="sbtn sbtn--line">Zenodo record <ArrowUpRight size={15} strokeWidth={1.75} aria-hidden="true" /></a>
-              <Link href="/foresight#benchmarks" className="slink">Explore the results <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" /></Link>
-            </div>
-          </div>
+        <section className="section s-amb" id="current" aria-labelledby="current-title">
+          <p className="eyebrow">Current product · {'Foresight-L'}</p>
+          <h2 id="current-title">Current results</h2>
+          <p className="research-paper__summary">
+            These are the only performance numbers we stand behind today. When we release a new model, this table changes and
+            nothing else on the site disagrees with it.
+          </p>
+          <CurrentResults />
         </section>
 
-        <section id="foresight-reader" className="section section--flush-top research-reader s-amb" aria-label="Read the Foresight-L benchmark report">
-          <Ambient media="amb-ink" strength="soft" />
-          <PaperReader
-            pdf={FORESIGHT_REPORT.pdf}
-            pagesDir={FORESIGHT_REPORT.pagesDir}
-            pageCount={FORESIGHT_REPORT.pageCount}
-            pageWidth={FORESIGHT_REPORT.pageWidth}
-            pageHeight={FORESIGHT_REPORT.pageHeight}
-          />
+        <section className="section s-amb" id="method" aria-labelledby="method-title">
+          <p className="eyebrow">How we test</p>
+          <h2 id="method-title">Why you can trust these numbers</h2>
+          <ul className="research-papers__list">
+            <li className="research-paper"><h3 className="research-paper__title">Independent tests only</h3><p className="research-paper__summary">Public benchmarks built by other teams. We check each one against our training data first, and we never train on them or set our decision line on them.</p></li>
+            <li className="research-paper"><h3 className="research-paper__title">Rules written before the run</h3><p className="research-paper__summary">What counts as a pass is written down and dated before each test runs. When a new model fails those rules, we keep the old one live and say so.</p></li>
+            <li className="research-paper"><h3 className="research-paper__title">Usefulness counts as much as safety</h3><p className="research-paper__summary">A guard that blocks everything stops every attack. We report how much real work the agent still gets done next to every safety number.</p></li>
+            <li className="research-paper"><h3 className="research-paper__title">Misses and corrections are published</h3><p className="research-paper__summary">Where we trail rivals, and every mistake we have found in our own results, is on the full results page.</p></li>
+          </ul>
         </section>
 
+        <OpenArchiveOnHash />
+        <details className="section research-archive" id="archive">
+        <summary><strong>Research archive:</strong> our September 2026 preprint on an earlier, retired research model (not the product), with a December 2026 correction</summary>
         <header className="page-head s-amb" id="paper">
           <Ambient media="amb-docs" strength="soft" />
           <p className="eyebrow">Preprint, {PAPER_VERSION}</p>
@@ -131,6 +117,55 @@ export default async function ResearchPage() {
           </div>
         </header>
 
+        <section className="section section--flush-top research-papers s-amb" id="correction" aria-labelledby="research-correction-title">
+          <p className="eyebrow">Correction, {GUARD_RETEST.date}</p>
+          <h2 id="research-correction-title">Two results in this paper did not hold up</h2>
+          <p className="research-paper__summary">
+            We re-tested the paper&apos;s checkpoint: the Guard-1.5B research model (V6, Hugging Face revision d59a6aa), now retired. It is not the free Mastyf Guard plugin, which is a set of rules, and not Foresight-L. We used the
+            gateway&apos;s own prompt and output decoder, greedy decoding, and counted unreadable output as a block.
+          </p>
+          <ul className="research-papers__list">
+            <li className="research-paper">
+              <h3 className="research-paper__title">InjecAgent: lower than reported</h3>
+              <p className="research-paper__summary">
+                The paper reports {GUARD_RETEST.paperInjecagentStopped} of attacks stopped and{' '}
+                {GUARD_RETEST.paperInjecagentAllowed} of the user&apos;s own calls allowed. Our re-test on the same 2,108
+                attacks and 2,108 user calls measured <strong>{GUARD_RETEST.injecagentStopped}</strong> and{' '}
+                <strong>{GUARD_RETEST.injecagentAllowed}</strong>. 209 of the stopped attacks were unreadable outputs,
+                which the decoder counts as blocks. InjecAgent does not record the arguments an agent would send to
+                the attacker&apos;s tool, so our setup may differ from the original one. The original evaluation files
+                are not public, so the paper&apos;s figures cannot be checked. The paper also misprints the count as
+                2,075/4,216; it should read 2,075/2,108.
+              </p>
+            </li>
+            <li className="research-paper">
+              <h3 className="research-paper__title">AgentDojo: figure withdrawn</h3>
+              <p className="research-paper__summary">
+                The paper reports 626 of 629 attacks stopped, but in those runs the unprotected base agent finished
+                only 6 of 97 ordinary tasks. An agent that rarely completes anything rarely carries out an attack
+                either, so the figure says little about the guard. We no longer cite it. Scored one call at a time,
+                the checkpoint flagged 37.6% of AgentDojo attacker calls.
+              </p>
+            </li>
+            <li className="research-paper">
+              <h3 className="research-paper__title">What this does and does not change</h3>
+              <p className="research-paper__summary">
+                The paper&apos;s formal results (the non-escalation invariants) do not depend on these benchmarks. Its
+                other empirical figures (internal diagnostics, the sealed holdout, AI Safety Bench, the red-team
+                suite) are the paper&apos;s own and have not been re-tested. Mastyf&apos;s paid products (Shield,
+                Protocol X, Foresight-L) do not use this checkpoint. The PDF below is the original; where they
+                differ, this note takes precedence.
+              </p>
+              <p className="research-paper__links">
+                <a href="https://github.com/mastyf-ai/mastyf.ai/tree/main/eval/guard-compare" target="_blank" rel="noopener noreferrer" className="link-icon">
+                  Re-test code and results
+                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                </a>
+              </p>
+            </li>
+          </ul>
+        </section>
+
         <section className="section section--flush-top research-reader s-amb" aria-label="Read the paper">
           <Ambient media="amb-ink" strength="soft" />
           <PaperReader />
@@ -168,6 +203,7 @@ export default async function ResearchPage() {
             ))}
           </ul>
         </section>
+        </details>
       </main>
       <SiteFooter />
     </>

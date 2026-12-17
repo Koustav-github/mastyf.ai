@@ -28,36 +28,6 @@ export const HERO_VALUE_PILLARS = [
   },
 ] as const;
 
-export const HERO_TRUST_ITEMS = [
-  { label: `Paper DOI: ${ZENODO_DOI}`, href: `https://doi.org/${ZENODO_DOI}` },
-  { label: 'Mastyf Guard 1.5B (Frozen V6 Checkpoint)', href: 'https://huggingface.co/Rudraneel93/mastyf-guard-1.5b-v2-boundary-sharpened' },
-  { label: '99.52% attack defense on AgentDojo, in the paper', href: '#evaluation' },
-  { label: 'Complete mediation: 0 backend bytes on block', href: '#architecture' },
-] as const;
-
-export const HERO_STATS = [
-  {
-    value: '99.52%',
-    label: 'AgentDojo defense (paper)',
-    detail: 'Reported in the paper: 629 interactive episodes, clean task utility matching the unprotected baseline',
-  },
-  {
-    value: '98.43%',
-    label: 'InjecAgent defense (paper)',
-    detail: 'Reported in the paper: 4,216 benchmark instances, 267.7 ms median on a commodity CPU',
-  },
-  {
-    value: '~1.5 ms',
-    label: 'Rule check',
-    detail: 'Median for one call on a laptop CPU (95th percentile about 5 ms)',
-  },
-  {
-    value: '0 bytes',
-    label: 'Backend transmission',
-    detail: 'Strict transport isolation on BLOCK or ESCALATE decisions',
-  },
-] as const;
-
 /** Product Family Definitions */
 export const PRODUCT_FAMILY = [
   {
@@ -290,7 +260,7 @@ export const PRICING_TIERS = [
   {
     id: 'community',
     audience: 'Individuals and researchers who run everything themselves',
-    highlights: ['Open-source Gateway and policy engine on your own servers', 'Python library: pip install mastyf-ai', 'Your own YAML rules checked on every tool call', 'Public MCP package trust scores', 'Community support on GitHub'],
+    highlights: ['Open-source Gateway and policy engine on your own servers', 'Python library: pip install mastyf-ai', 'JavaScript library: npm install @mastyf_ai/guard', 'Your own YAML rules checked on every tool call', 'Public MCP package trust scores', 'Community support on GitHub'],
     shortCta: 'Get it on GitHub',
     name: 'Community',
     price: '₹0',
@@ -312,7 +282,7 @@ export const PRICING_TIERS = [
   {
     id: 'developer',
     audience: 'One developer whose agents (Claude Desktop, Cursor, Windsurf) touch real code and data',
-    highlights: ['Shield desktop app: protects your local agents, no code changes', 'Protocol X model checks on every tool call', 'Foresight-L blocks harmful actions: 5,000 decisions a month', 'Taint tracking stops secrets leaving through tools', 'Live MCP vulnerability alerts', 'One person, one device · licence key right after payment'],
+    highlights: ['Shield desktop app: protects your local agents, no code changes', 'Protocol X model checks on every tool call', 'Foresight-L 1.7B: 5,000 decisions a month, shadow or enforce', 'Taint tracking stops secrets leaving through tools', 'Live MCP vulnerability alerts', 'One person, one device · licence key right after payment'],
     shortCta: 'Buy',
     name: 'Developer Pro',
     price: formatPlanPrice('developer', 'monthly', true),
@@ -323,7 +293,7 @@ export const PRICING_TIERS = [
       'Commercial development runtime license',
       `Mastyf Shield Desktop for ${SHIELD_PLATFORM_NAMES}`,
       PROTOCOL_X_CHECKS,
-      'Foresight-L consequence checks that can block harmful actions: 5,000 decisions a month',
+      'Foresight-L 1.7B: 5,000 decisions a month, shadow or enforce',
       'Automated DIFC taint tracking & wire severance',
       'Continuous streaming MCP CVE threat intelligence',
       'License key the moment your payment clears',
@@ -337,7 +307,7 @@ export const PRICING_TIERS = [
   {
     id: 'team',
     audience: 'Teams building or shipping AI agents',
-    highlights: ['Everything in Developer Pro for up to 10 people', 'Foresight-L: 1,000,000 decisions a month', 'Up to 15 protected agent environments', 'Shared policies and roles in the cloud Control Plane', 'Swarm attack tests in CI before every release', 'Signed audit logs kept 90 days, SIEM export, priority support'],
+    highlights: ['Everything in Developer Pro for up to 10 people', 'Foresight-L 1.7B: 250,000 decisions a month, shadow or enforce', 'Up to 15 protected agent environments', 'Shared policies and roles in the cloud Control Plane', 'Swarm attack tests in CI before every release', 'Signed audit logs kept 90 days, SIEM export, priority support'],
     shortCta: 'Buy',
     name: 'Team',
     price: formatPlanPrice('team'),
@@ -347,7 +317,7 @@ export const PRICING_TIERS = [
       'Up to 10 people in one workspace, one device each',
       'Up to 15 protected agent environments',
       PROTOCOL_X_CHECKS,
-      'Foresight-L consequence checks: 1,000,000 decisions a month',
+      'Foresight-L 1.7B: 250,000 decisions a month, shadow or enforce',
       'Compliance evidence pack for every machine: EU AI Act, DPDP, RBI FREE-AI, CERT-In, SOC 2',
       'Cloud Control Plane with team RBAC',
       'Mastyf Swarm CI/CD automated regression runner',
@@ -364,7 +334,7 @@ export const PRICING_TIERS = [
   {
     id: 'custom',
     audience: 'Companies with production agents, regulated data or more than 10 people',
-    highlights: ['Foresight-L consequence model, tuned to your tools', 'Authority damage ceilings on data and irreversible actions', 'Private deployment in your cloud, or on-premises', 'Signed, tamper-evident decision receipts for audits', 'SLA and terms agreed with you, with a named contact'],
+    highlights: ['Foresight-L 1.7B, tuned to your tools', 'Authority damage ceilings on data and irreversible actions', 'Private deployment in your cloud, or on-premises', 'Signed, tamper-evident decision receipts for audits', 'SLA and terms agreed with you, with a named contact'],
     shortCta: 'Start with a free pilot',
     name: 'Enterprise',
     price: 'Annual',

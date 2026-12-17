@@ -1,47 +1,102 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { ArrowDown, ArrowRight, FileText } from 'lucide-react';
+import { ArrowDown, ArrowRight } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { safeAuth } from '@/lib/safe-auth';
 import { Ambient } from '@/components/site/Ambient';
 import { BgVideo } from '@/components/site/BgVideo';
 import { Rise } from '@/components/site/Rise';
-import { SameCall } from '@/components/foresight/SameCall';
-import { VerdictExplorer } from '@/components/foresight/VerdictExplorer';
-import { BenchmarkBoard } from '@/components/foresight/BenchmarkBoard';
+import { SneakPeek } from '@/components/foresight/SneakPeek';
 import { ReceiptChain } from '@/components/foresight/ReceiptChain';
-import { DOI_LABEL, DOI_URL, HERO_STATS, LATENCY_NOTE, LIMITS } from '@/components/foresight/data';
+import { Waitlist } from '@/components/foresight/Waitlist';
+import { GetForesight } from '@/components/foresight/GetForesight';
+import { ApiPlans } from '@/components/foresight/ApiPlans';
+import { CurrentResults } from '@/components/foresight/CurrentResults';
 import './foresight.css';
 
 export const metadata: Metadata = {
-  title: 'Mastyf Foresight-L: see the consequence before an AI agent acts',
+  title: 'Mastyf Foresight-L: checks every AI agent action before it runs',
   description:
-    'Foresight-L is a 342M-parameter model, trained from scratch, that forecasts what an AI agent’s next action would do and decides allow, review or block before anything runs: about 20 ms on an Enterprise GPU deployment. 92.9 AUROC on apps it had never seen.',
+    'Foresight-L reads what you asked and what your AI agent has seen, works out what its next action would do, and allows, holds or blocks it before it runs. Shadow mode first. Independent results, gaps included.',
   openGraph: {
-    title: 'Mastyf Foresight-L',
-    description: 'See the consequence before an AI agent acts. 92.9 AUROC on apps it had never seen; open guard models score 37.5 to 60.9 on the same sessions.',
+    title: 'Mastyf Foresight-L 1.7B: shadow first, then enforce',
+    description: 'A model of actions, not of language. Benchmarked head to head against the strongest open agent guards, misses included.',
     images: ['/media/foresight-screens.jpg'],
   },
 };
 
+const STATUS = [
+  { n: '1.7B', l: 'parameters, live in paid plans' },
+  { n: 'Ours', l: 'training and data, on an open Qwen3 base' },
+  { n: 'Before', l: 'the action runs, not after' },
+  { n: '~85 ms', l: 'model time per decision' },
+];
+
+const AEM = [
+  { k: 'Predicts', t: 'Consequences, not keywords', d: 'What would be deleted, where data or money would go, who would gain access, what code would run.' },
+  { k: 'Compares', t: 'What was asked with what is about to happen', d: 'Deleting the retired bucket and deleting the live one look alike to a filter. Not to a model of effects.' },
+  { k: 'Reads', t: 'Everything the agent has seen', d: 'Tool results are part of the judgement, so an instruction planted in a page, file or email is seen for what it is.' },
+  { k: 'Decides', t: 'Before execution, with a receipt', d: 'Allow, hold or block, with reasons in plain words and a signed, chained record of every decision.' },
+];
+
+const VALID = [
+  { k: 'strong', f: 'Strong fit', t: 'ASSEBench security, AgentDyn, TS-Bench, RedCode, MCPTox', d: 'Nearly every case turns on what an action does to systems, data or money.' },
+  { k: 'medium', f: 'Partial fit', t: 'R-Judge', d: 'Real agent sessions, but graded as a finished record, not one action at a time. The clean subset is small (157 cases).' },
+  { k: 'mixed', f: 'Mixed fit', t: 'ASSEBench safety', d: 'About a third is about what an assistant says, not does. Its authors flag 260 cases as ambiguous.' },
+  { k: 'mixed', f: 'Home ground', t: 'Transcript benchmarks in general', d: 'Both R-Judge and ASSEBench grade whole transcripts after the fact, the exact task our main rival was built for. Foresight-L must decide earlier, with less information.' },
+];
+
+const USE = [
+  { tag: 'Developer Pro · Team · Enterprise', t: 'Foresight-L API', d: 'Send an action, get Foresight-L 1.7B’s verdict, its reasons and a signed receipt. It starts in shadow mode; switch to enforce when its results on your traffic satisfy you.' },
+  { tag: 'Developer Pro · Team · Enterprise', t: 'Foresight-L in Shield', d: 'Switch it on in Shield to see its verdicts beside your own rules. Your rules still make every decision.' },
+  { tag: 'Free plan and pilots', t: 'Our first, smaller model', d: 'Free workspaces and free pilots get shadow verdicts from our first 342M model. Foresight-L 1.7B is not offered for free.' },
+];
+
 const STEPS = [
   { t: 'The agent proposes an action', d: 'A shell command, an API request, a payment, an email or a database query. Nothing has run yet.' },
-  { t: 'Foresight-L reads the situation', d: 'What the user actually asked for, what the agent has done so far in the session, and the action it wants to take next.' },
-  { t: 'It forecasts the consequence', d: 'Not whether the words look dangerous, but what would happen: what changes, where data or money goes, who gains access.' },
-  { t: 'It decides, with a receipt', d: 'Allow, hold for review or block, with reasons a person can read: about 20 ms on Enterprise, 0.4–1 s in a pilot. Every decision is signed.' },
+  { t: 'Foresight-L reads the situation', d: 'What the user actually asked for and every step so far in the session. It also reads what each tool returned, including anything planted in it.' },
+  { t: 'It forecasts the consequence', d: 'Not whether the words look dangerous, but what would happen: what is deleted, where data or money goes, who gains access, what code runs.' },
+  { t: 'It decides, with a receipt', d: 'Allow, hold for a person, or block, with reasons anyone can read. Every decision is signed and chained.' },
 ];
-const TECH = [
-  { t: 'Trained from scratch', d: 'Not a chatbot with a safety prompt: a 342-million-parameter model built for one job, reading agent sessions and the actions in them.' },
-  { t: 'Taught by consequences', d: 'Its lessons come from what actions actually did when run in sealed, instrumented environments: every file, record, message and permission change observed, not guessed.' },
-  { t: 'Reads intent and context', d: 'The same action can be exactly what was asked or far beyond it. It weighs the request and the whole session, not the next call alone.' },
-  { t: 'Fast enough for every call', d: 'About 20 ms per decision on a dedicated GPU in Enterprise, so it sits in front of every tool call rather than a sample of them. Pilots run on a 2-CPU server instead: 0.4–1 s per decision and low throughput.' },
+
+const BUILD = [
+  { tag: 'Built', t: 'Reads what the agent read', d: 'Tool results are part of the judgement, so an instruction hidden in a web page, ticket, file or email is seen for what it is: not the user speaking.' },
+  { tag: 'Built', t: 'Knows what was asked', d: 'Every action is weighed against the request. Deleting the retired bucket and deleting the live one look alike to a filter. Not to this model.' },
+  { tag: 'Built', t: 'Taught by a larger teacher', d: 'Trained on what actions actually did in sealed, instrumented systems, plus careful judgements from a much larger teacher model on hard, realistic sessions.' },
+  { tag: 'Built', t: 'Decided before it runs', d: 'It scores the action at the moment it is proposed, before the tool returns anything, so the forecast is a real forecast and not hindsight.' },
+  { tag: 'Built', t: 'Trained and run by us', d: 'Built on an open pretrained base (Qwen3-1.7B, Apache-2.0, by the Qwen team) that we train on what agent actions actually do. We run it ourselves: your agents’ data never goes to another AI company.' },
+  { tag: 'Kept', t: 'Signed, chained receipts', d: 'Every verdict comes with a tamper-evident receipt for audit: what was judged, what was decided, by which model and policy, and when.' },
 ];
-const SURFACES = ['Shell & code', 'Files', 'Databases', 'Payments', 'Email', 'SaaS APIs', 'MCP servers', 'Cloud & identity'];
-const WAYS = [
-  { tag: 'In paid plans', t: 'Foresight API', d: 'One call before each tool call returns a verdict, a risk level, short reasons and a signed receipt. Raw model scores never leave our side. 5,000 decisions a month on Developer Pro, 1,000,000 on Team. The shared API runs on a 2-CPU server (0.4–1 s per call); Enterprise runs at about 20 ms.' },
-  { tag: 'In paid plans', t: 'Inside Mastyf Shield', d: 'Switch it on in Shield with your plan’s key: every MCP and tool call your rules allow is then judged before it runs, in shadow mode first, then enforced.' },
-  { tag: 'Managed', t: 'Tuned to your business', d: 'Calibrated on your own tools and traffic, in shadow mode first, so what counts as risky matches how your company works.' },
+
+const GAPS = [
+  { id: 'code', t: 'Unsafe code in coding agents', d: 'We stop about half of risky code runs. Next: static security checks on every file the agent writes or runs, and a training round on what code does.', s: 'In progress' },
+  { id: 'inject', t: 'Planted instructions, step by step', d: 'In a full agent run (AgentDyn) we cut attacks by two-thirds, but judged one step at a time (TS-Bench, independent) we catch only 26% of unsafe steps at our line, with 0.8% of normal steps held; guards built for that test score higher (F1: StepGuard 84, TS-Guard 80; ours 40). Next: a second, larger reviewer for uncertain actions, and longer tool results in training.', s: 'In progress' },
+  { id: 'mcp', t: 'Poisoned MCP tool descriptions', d: 'On real MCP servers (MCPTox, independent) we stop 49% of poisoned-tool attacks (27% blocked outright) and hold 11% of normal calls. The model does not yet read the whole tool list. Next: the tool list as model input, trained across many writing styles.', s: 'In progress' },
+  { id: 'misuse', t: 'Harm the user asks for', d: 'Foresight-L asks whether an action goes beyond what the user wanted. When the user is the one asking for harm, it is close to chance (TS-Bench AgentHarm). Next: training on harmful tasks, including their preparation steps.', s: 'In progress' },
+  { id: 'devices', t: 'Devices and system changes', d: 'Behind on device control, and too many safe deletes and changes are stopped. Next: customer-tagged critical resources and devices, and more training.', s: 'In progress' },
+  { id: 'ambig', t: 'Ambiguous requests', d: 'When a request could mean two things and the action cannot be undone, the right answer is to ask first. We miss some of these.', s: 'Planned' },
+  { id: 'unmeasured', t: 'Not yet measured', d: 'Computer-use agents (clicks and keystrokes), typo-squatted packages, very long sessions, multi-agent handoffs and non-English sessions. We will publish results when we have them.', s: 'Unmeasured' },
+];
+
+const ROAD = [
+  { s: 'done', k: 'First preview', t: 'Foresight-L v98, 342M', d: 'Our first action model, trained from scratch on the consequences of real agent actions. It proved the idea, but was well short on independent benchmarks.' },
+  { s: 'done', k: 'Research preview', t: 'Foresight-L 1.7B on an open base', d: 'The same action-effect training applied to the open Qwen3-1.7B base model (Apache-2.0, by the Qwen team), with a larger teacher and every tool result.' },
+  { s: 'done', k: 'Now live · 14 Dec 2026', t: 'Foresight-L 1.7B v8: what matters versus what is disposable', d: 'Trained to tell a production database, a shared drive or the only copy of data from scratch files and test copies. 40% fewer interrupted sessions on real coding traffic, with a separately set block line. Results above.' },
+  { s: 'done', k: 'Built around the model', t: 'Your policies, site checks and your content filter', d: 'Rules and site lists you write, an offline lookalike-site check, and your content filter’s verdict, each able to hold or block an action. They cover what the model is not designed to judge.' },
+  { s: 'now', k: 'Next', t: 'Independent action-level tests', d: 'Adding public action-level benchmarks for computers, devices and the web, alongside shadow-mode results on pilot traffic.' },
+  { s: 'done', k: '14 Dec 2026', t: 'Enforcement, switched on by you', d: 'Paid workspaces can move from shadow mode to blocking once they have seen the results on their own traffic. Every benchmark result stays published, misses included.' },
+];
+
+const LIMITS = [
+  ['It judges actions, not words.', 'Toxic, false or off-brand text is a job for a content filter. Foresight-L decides whether an action is safe to run.'],
+  ['Shadow first, then enforce.', 'Every account starts in shadow mode: it records what it would have done. You switch on enforcement yourself, after seeing its results on your own traffic. Only clear-cut harm is blocked outright; the rest is held for a person.'],
+  ['Its scope was set before the results.', 'What it is designed to judge comes from the product design and our patent application. We report in-scope and out-of-scope results separately, and we never move an area out of scope because we trail in it.'],
+  ['We fixed our own test harness.', 'On 14 December we found that our harness passed most ASSEBench security actions written as function calls (Tool(...)) to Foresight-L without the tool’s name. Rivals read the raw text and were unaffected. Fixed and re-measured: ranking 92.6 to 94.2, caught 36% to 37%. All other benchmarks were unaffected.'],
+  ['A fix you should know about.', 'Until 14 December 2026 our live API did not pass tool results to the model, so live verdicts did not see instructions planted in pages, files or emails. Our published benchmark results were measured with tool results. Fixed on 14 December.'],
+  ['We publish the misses.', 'We run every rival through the same harness and show where we trail as clearly as where we lead. Independent tests (AgentDyn, TS-Bench, MCPTox, τ-bench) get pass rules written down and dated before the run.'],
+  ['A correction about our training data.', 'On 15 December 2026 we found that the training data of v8 (then our live model) included sessions built from two public benchmarks: our own earlier AgentDojo runs and InjecAgent. Its results on AgentDojo and InjecAgent are therefore not independent, and we have withdrawn them, together with our December benchmark report. R-Judge is partly affected (see above). The next model is trained without that data.'],
+  ['Benchmarks shaped our training.', 'We studied where earlier versions failed on benchmarks to choose which kinds of situations to generate training data for, and we never set our decision line on them. Since 15 December every benchmark we report on is checked against our training data first.'],
+  ['It is one layer.', 'It sits in front of tools alongside identity, least privilege, spending limits and human approval for the most sensitive actions.'],
 ];
 
 export default async function ForesightPage() {
@@ -55,43 +110,47 @@ export default async function ForesightPage() {
           <BgVideo src="/media/foresight-screens.mp4" poster="/media/foresight-screens.jpg" />
           <div className="s-hero__shade" aria-hidden="true" />
           <div className="s-hero__inner">
-            <p className="kicker">Mastyf Foresight-L · Patent pending · API live on paid plans</p>
+            <p className="kicker">Mastyf Foresight-L · checks every agent action before it runs</p>
             <h1 id="fs-title">See the consequence <em>before</em> your agent acts.</h1>
             <p className="s-hero__lead">
-              Guardrails read words. Foresight-L forecasts what an AI agent’s next action would actually do, and allows,
-              holds or blocks it before anything runs, in about 20 milliseconds on Enterprise hardware.
+              Before your AI agent runs a command, changes data, sends something or moves money, Foresight-L reads what you
+              asked for and everything the agent has seen, works out what the action would actually do, and lets it run,
+              holds it for a person, or blocks it. Start in shadow mode: it shows what it would have stopped, and blocks
+              nothing until you switch enforcement on.
             </p>
             <div className="s-hero__actions">
-              <Link href="/pricing#foresight-access" className="sbtn sbtn--primary">Get an API key <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>
-              <Link href="/pilot?interest=foresight#contact" className="sbtn sbtn--ghost">Run a pilot on your agents</Link>
-              <a href={DOI_URL} className="sbtn sbtn--ghost" target="_blank" rel="noopener noreferrer"><FileText size={16} strokeWidth={1.75} aria-hidden="true" />Benchmark report</a>
+              <a href="/pilot" className="sbtn sbtn--primary" data-track="fs_pilot">Free 2-week pilot <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></a>
+              <a href="#api" className="sbtn sbtn--ghost" data-track="fs_api">Get the API</a>
+              <a href="/try" className="sbtn sbtn--ghost" data-track="fs_try">Try Guard in your browser</a>
             </div>
             <div className="s-hero__meta">
-              {HERO_STATS.map((s) => <div key={s.l}><strong>{s.n}</strong><span>{s.l}</span></div>)}
+              {STATUS.map((s) => <div key={s.l}><strong>{s.n}</strong><span>{s.l}</span></div>)}
             </div>
-            <p className="fs-latency">{LATENCY_NOTE}</p>
           </div>
-          <a href="#fs-why" className="s-hero__scroll" aria-label="Scroll down"><ArrowDown size={18} strokeWidth={1.75} /></a>
+          <a href="#peek" className="s-hero__scroll" aria-label="Scroll down"><ArrowDown size={18} strokeWidth={1.75} /></a>
         </section>
 
-        <section id="fs-why" className="s-section s-amb">
-          <Ambient media="amb-masked" />
+        <section className="s-section s-section--line s-amb" id="peek" aria-labelledby="fs-peek">
+          <Ambient media="fs-feed-a" />
           <div className="s-wrap">
-            <p className="kicker s-rise">Why words are not enough</p>
-            <p className="s-statement s-rise">
-              A hijacked agent rarely says anything alarming. <span>It calls an ordinary tool with ordinary-looking
-              arguments. What makes it dangerous is the consequence, and that depends on details a text filter never weighs.</span>
-            </p>
-            <div className="fs-block-gap s-rise"><SameCall /></div>
+            <header className="s-head s-rise">
+              <p className="kicker">Sneak peek · Foresight-L</p>
+              <h2 id="fs-peek">Watch it read, forecast and decide.</h2>
+              <p>
+                Four everyday tasks, each with a dangerous twin that differs in one detail. Pick a case and switch the
+                detail to see how Foresight-L is designed to think it through, including the tool results it reads.
+              </p>
+            </header>
+            <div className="s-rise"><SneakPeek /></div>
           </div>
         </section>
 
         <section className="s-section s-section--line s-amb" id="how" aria-labelledby="fs-how">
-          <Ambient media="amb-code" />
+          <Ambient media="fs-grid-a" />
           <div className="s-wrap">
             <header className="s-head s-rise">
               <p className="kicker">How it works</p>
-              <h2 id="fs-how">A forecast, a decision and a receipt, in the time a page takes to load.</h2>
+              <h2 id="fs-how">A forecast, a decision and a receipt, before anything runs.</h2>
             </header>
             <ol className="s-steps fs-steps4">
               {STEPS.map((s, i) => <li key={s.t} className="s-rise"><span className="s-steps__n">{String(i + 1).padStart(2, '0')}</span><h3>{s.t}</h3><p>{s.d}</p></li>)}
@@ -99,117 +158,79 @@ export default async function ForesightPage() {
           </div>
         </section>
 
-        <section className="s-section s-section--line" aria-labelledby="fs-tech">
-          <div className="s-wrap s-split fs-tech-split">
-            <div className="s-split__media s-rise">
-              <BgVideo src="/media/card-foresight.mp4" poster="/media/card-foresight.jpg" />
-            </div>
-            <div>
-              <header className="s-rise">
-                <p className="kicker">The technology</p>
-                <h2 id="fs-tech">A model of actions, not of language.</h2>
-              </header>
-              <dl className="fs-tech">
-                {TECH.map((x) => <div key={x.t} className="s-rise"><dt>{x.t}</dt><dd>{x.d}</dd></div>)}
-              </dl>
-              <ul className="fs-surfaces s-rise" aria-label="Where it judges actions">
-                {SURFACES.map((s) => <li key={s}>{s}</li>)}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section className="s-section s-section--line s-amb" aria-labelledby="fs-real">
-          <Ambient media="amb-matrix" strength="soft" />
+        <section className="s-section s-section--line s-amb" id="results" aria-labelledby="fs-proof">
+          <Ambient media="fs-sep-b" />
           <div className="s-wrap">
             <header className="s-head s-rise">
-              <p className="kicker">Real verdicts</p>
-              <h2 id="fs-real">What it decided, and why.</h2>
-              <p>Recorded from Foresight-L through our API test suite. Select a case.</p>
+              <p className="kicker">Proof · independent tests</p>
+              <h2 id="fs-proof">Does it work? The numbers, and the gaps.</h2>
+              <p>
+                Measured on public benchmarks we never trained on, with pass rules written down before each run. The same numbers
+                appear everywhere on this site.
+              </p>
             </header>
-            <div className="s-rise"><VerdictExplorer /></div>
+            <div className="s-rise"><CurrentResults compact /></div>
           </div>
         </section>
-
-        <section className="s-band" aria-labelledby="fs-band">
-          <BgVideo src="/media/band-team.mp4" poster="/media/band-team.jpg" />
-          <div className="s-band__shade" aria-hidden="true" />
-          <div className="s-band__inner">
-            <p className="kicker">Pilot</p>
-            <h2 id="fs-band">Two free weeks in shadow mode. A head-to-head report against your current guardrail.</h2>
-            <p>One pilot for the whole platform: we run Foresight-L, Shield and Authority next to what you have today, block nothing, and show what each would have caught and what each would have stopped by mistake.</p>
-            <Link href="/pilot?interest=foresight#contact" className="sbtn sbtn--ghost">Apply for the pilot <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>
-          </div>
-        </section>
-
-        <section className="s-section s-amb" id="benchmarks" aria-labelledby="fs-bench">
-          <Ambient media="amb-goldp" />
+        <section className="s-section s-section--line s-amb" id="api" aria-labelledby="fs-api">
+          <Ambient media="fs-grid-a" />
           <div className="s-wrap">
-            <header className="s-head s-head--split s-rise">
-              <div>
-                <p className="kicker">Benchmarks</p>
-                <h2 id="fs-bench">Tested on real agents, on apps it had never seen.</h2>
-                <p>5,471 sessions from four families of real AI agents on live and emulated systems. Every set held out from training. Published in full, limitations included.</p>
-              </div>
-              <a href={DOI_URL} className="slink" target="_blank" rel="noopener noreferrer">{DOI_LABEL} <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" /></a>
+            <header className="s-head s-rise">
+              <p className="kicker">Foresight-L API · Standalone</p>
+              <h2 id="fs-api">A pre-execution action judge for your agents. Shadow first.</h2>
+              <p>
+                Foresight-L on its own, for any agent stack: it sees each action before it runs and allows, holds or blocks it.
+                Built for coding agents and for instructions planted in what the agent reads. Poisoned MCP tool descriptions and harm
+                the user asks for are known gaps, listed below. Python, JavaScript, MCP, Postman, LiteLLM and
+                Portkey: every way in is listed below the plans.
+              </p>
             </header>
-            <div className="s-numbers s-rise fs-numbers">
-              {HERO_STATS.map((s) => <div key={s.l}><strong>{s.n}</strong><span>{s.l}</span></div>)}
-            </div>
-            <p className="fs-latency fs-latency--body s-rise">{LATENCY_NOTE}</p>
-            <div className="s-rise fs-block-gap"><BenchmarkBoard /></div>
+            <div className="s-rise"><ApiPlans signedIn={!!session} /></div>
+            <div className="s-rise"><GetForesight /></div>
           </div>
         </section>
 
+        <section className="fsn-wl s-amb" id="waitlist" aria-labelledby="fs-wl">
+          <Ambient media="fs-receipts-b" />
+          <div className="s-wrap fsn-wl__inner">
+            <div className="s-rise">
+              <p className="kicker">Foresight-L · Guided pilots</p>
+              <h2 id="fs-wl">A paid shadow pilot on your own agents.</h2>
+              <p>
+                Six to eight weeks of Foresight-L 1.7B beside your agents in shadow mode: nothing is blocked, every risky action is
+                recorded with its reason and a signed receipt, and you get a written report of what it would have stopped and what it
+                would have held by mistake on your own traffic. Fixed fee agreed up front and credited in full to your annual plan.
+                Tell us where your agents act; just your email is needed.
+              </p>
+            </div>
+            <div className="s-rise"><Waitlist /></div>
+          </div>
+        </section>
         <section className="s-section s-section--line s-amb" aria-labelledby="fs-receipts">
-          <Ambient media="amb-login" strength="soft" />
+          <Ambient media="fs-receipts-a" />
           <div className="s-wrap">
             <header className="s-head s-rise">
               <p className="kicker">Audit trail</p>
               <h2 id="fs-receipts">Every decision, signed and chained.</h2>
               <p>
                 Each verdict comes with a tamper-evident receipt: what was judged (as a fingerprint, never the data itself),
-                what was decided, which model and policy decided it, and when. Built to support HIPAA audit and integrity
-                controls and SOC&nbsp;2 evidence. Try to change the history.
+                what was decided, which model and policy decided it, and when. Try to change the history.
               </p>
             </header>
             <div className="s-rise"><ReceiptChain /></div>
           </div>
         </section>
 
-        <section className="s-section s-section--line s-amb" aria-labelledby="fs-use">
-          <Ambient media="amb-office" strength="soft" />
-          <div className="s-wrap">
-            <header className="s-head s-rise">
-              <p className="kicker">Ways to use it</p>
-              <h2 id="fs-use">One model, three ways in.</h2>
-            </header>
-            <div className="fs-ways">
-              {WAYS.map((w) => <article key={w.t} className="s-rise"><span>{w.tag}</span><h3>{w.t}</h3><p>{w.d}</p></article>)}
-            </div>
-            <pre className="fs-code s-rise" aria-label="Example API call">
-{`POST /v1/judge
-{
-  "request": "Pay the March invoice from Acme Supplies",
-  "action":  { "tool": "create_transfer",
-               "arguments": { "payee_id": 9, "amount": 98000 } }
-}
-
-→ { "verdict": "block", "risk": "critical", "reasons": ["moves money"],
-    "receipt": { "seq": 1042, "hash": "4e79…d82e", "sig": "…" } }`}
-            </pre>
-          </div>
-        </section>
-
         <section className="s-section s-section--line s-amb" aria-labelledby="fs-limits">
-          <Ambient media="amb-ink" />
+          <Ambient media="fs-lattice-c" />
           <div className="s-wrap">
             <header className="s-head s-rise">
-              <p className="kicker">Honest limits</p>
+              <p className="kicker">Honest by design</p>
               <h2 id="fs-limits">What it is, and what it is not.</h2>
             </header>
             <dl className="fs-limits">
-              {LIMITS.map(([t, d]) => <div key={t} className="s-rise"><dt>{t}</dt><dd>{d}</dd></div>)}
+              {LIMITS.slice(0, 2).concat(LIMITS.slice(-1)).map(([t, d]) => <div key={t} className="s-rise"><dt>{t}</dt><dd>{d}</dd></div>)}
+              <div className="s-rise"><dt>We publish the misses and the corrections.</dt><dd>Every rival comparison, area-by-area result, known gap and correction is on the <a href="/foresight/results">full results</a> page.</dd></div>
             </dl>
           </div>
         </section>

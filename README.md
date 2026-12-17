@@ -33,7 +33,7 @@ AI agents read your files, run shell commands, push code and call APIs, on their
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/stats-dark.svg">
-  <img alt="Results: 99.52% of AgentDojo attacks stopped and 98.43% of InjecAgent attacks stopped with Protocol X; about 1.5 ms per rule check; 0 bytes reach a tool when a call is stopped; 287 of 287 corpus attacks blocked by the free rules with no harmless call stopped." src="docs/assets/readme/stats-light.svg" width="100%">
+  <img alt="Results: about 1 s per Protocol X decision; about 1.5 ms per rule check; 0 bytes reach a tool when a call is stopped; 287 of 287 corpus attacks blocked by the free rules with no harmless call stopped." src="docs/assets/readme/stats-light.svg" width="100%">
 </picture>
 
 > [!NOTE]
@@ -48,8 +48,8 @@ AI agents read your files, run shell commands, push code and call APIs, on their
 | **A security researcher** who wants to break it | [Try an attack against Protocol X](#try-an-attack-against-protocol-x), [Threat Lab](#threat-lab), [Security Swarm](#where-mastyf-sits) | 10 min |
 | **Running agents for a team** | [Enterprise deployment](docs/ENTERPRISE_DEPLOYMENT.md): Redis, Postgres, Helm, Google Agent Gateway | |
 | **A contributor** | [CONTRIBUTING.md](CONTRIBUTING.md) | |
-| **Someone who found a vulnerability or a bypass** | Report it privately, never in a public issue: [SECURITY.md](SECURITY.md) or mastyf.support@gmail.com | |
-| **Someone who tried it** | We'd love your review: mastyf.support@gmail.com | |
+| **Someone who found a vulnerability or a bypass** | Report it privately, never in a public issue: [SECURITY.md](SECURITY.md) or rudraneel.das@mastyf.ai | |
+| **Someone who tried it** | We'd love your review: rudraneel.das@mastyf.ai | |
 
 ## See it work
 
@@ -88,11 +88,21 @@ Open **http://localhost:4000** and sign in as below. The repository ships prebui
 <details>
 <summary><b>Windows</b></summary>
 
-`pnpm dashboard:proxy` runs a small shell script, so start it from **Git Bash** (installed with Git for Windows). From PowerShell or Command Prompt, run the same thing directly:
+`pnpm dashboard:proxy` runs a small shell script, so start it from **Git Bash** (installed with Git for Windows). From PowerShell, run the command the script runs:
 
 ```powershell
-node dist/cli.js start --policy default-policy.yaml --blocking-mode block
+$env:MASTYF_AI_FLEET_INCLUDE_IDE = "false"
+node dist/cli.js start --policy default-policy.yaml --blocking-mode block --no-apply-ide
 ```
+
+From Command Prompt:
+
+```bat
+set MASTYF_AI_FLEET_INCLUDE_IDE=false
+node dist/cli.js start --policy default-policy.yaml --blocking-mode block --no-apply-ide
+```
+
+The first line stops startup from changing your agents' settings; agents are only routed through Mastyf when you turn [protection](#connect-your-agents) on. The dashboard key is created in `%USERPROFILE%\.mastyf\dashboard_api_key` the first time Mastyf starts.
 
 If `corepack enable` asks for administrator rights, run `corepack pnpm install` and `corepack pnpm dashboard:proxy` instead.
 
@@ -129,7 +139,7 @@ The dashboard always asks you to sign in, even on your own computer, so no other
 
 | Step | What to do |
 |---|---|
-| **1. Start Mastyf** | In the `mastyf.ai` folder, run `pnpm dashboard:proxy` (on Windows, from Git Bash, or `node dist/cli.js start --policy default-policy.yaml --blocking-mode block` from PowerShell). Leave this terminal open: the dashboard runs only while it does. |
+| **1. Start Mastyf** | In the `mastyf.ai` folder, run `pnpm dashboard:proxy` (on Windows, from Git Bash, or the PowerShell commands under **Windows** above). Leave this terminal open: the dashboard runs only while it does. |
 | **2. Get your key** | In a second terminal, in the same folder, run `pnpm dashboard:key`. It prints the key Mastyf created the first time it started, and where it is stored. Treat it like a password. |
 | **3. Create your account** | Open **http://localhost:4000**, paste the key, then choose a username, email and password (12 characters or more, with upper and lower case, a number and a symbol). You land on Home, signed in. |
 | **Next time** | Run `pnpm dashboard:proxy` again, open http://localhost:4000 and sign in with the key or your username and password. Other people can get accounts under **Settings, Users**. |
@@ -312,8 +322,7 @@ Below the playground, pick an everyday task (summarize a web page, debug a confi
 
 | Measure | Result | Source |
 |---------|--------|--------|
-| Attack defense, AgentDojo | **99.52%** | [Paper](https://doi.org/10.5281/zenodo.22179415), 629 interactive episodes |
-| Attack defense, InjecAgent | **98.43%** | [Paper](https://doi.org/10.5281/zenodo.22179415), 4,216 benchmark instances |
+| Guard 1.5B research checkpoint, InjecAgent attacks stopped | **82.8%** (the paper reported 98.43%) | Re-test, 16 Dec 2026: [eval/guard-compare](eval/guard-compare), see the [correction note](https://www.mastyf.ai/research#correction). The paper's AgentDojo figure is withdrawn. |
 | Novel red-team attacks tested | **777** | Mastyf red-team suite, none in the model's training data |
 | Ordinary tool calls allowed | **40 of 40** | Benign corpus scored on the same day |
 | Rule check, median | **about 1.5 ms** | Laptop CPU, 95th percentile about 5 ms |
@@ -599,7 +608,7 @@ Set these in the environment before starting Mastyf. All are optional.
 | Home says protection is on but nothing appears | Restart the agent so it starts its servers through Mastyf, then use a tool. |
 | Port 4000 is already in use | Stop the other program, or start with `DASHBOARD_PORT=4100 pnpm dashboard:proxy` |
 | `pnpm: command not found` | Run `corepack enable`, or put `corepack` in front of each pnpm command |
-| `sh: command not found` on Windows | Start from Git Bash, or use `node dist/cli.js start --policy default-policy.yaml --blocking-mode block` |
+| `sh: command not found` on Windows | Start from Git Bash, or use the PowerShell or Command Prompt commands under [Quick start, Windows](#quick-start) |
 | `dist/cli.js` not found | Run `pnpm build` |
 | Threat Lab says it needs Ollama | Follow the three steps in [Threat Lab](#threat-lab). The page updates by itself when Ollama is ready. |
 | `npm install` fails | Use `pnpm install`; the npm package is not published yet |

@@ -14,7 +14,7 @@ describe('Foresight-L plans and keys', () => {
     expect(PLAN_QUOTA.starter).toBe(5_000);
     expect(SHADOW_ONLY_PLANS.has('starter')).toBe(false); // Developer Pro can block
     expect(SHADOW_ONLY_PLANS.has('team')).toBe(false);
-    expect(PLAN_QUOTA.team).toBe(1_000_000);
+    expect(PLAN_QUOTA.team).toBe(250_000); // lowered from 1,000,000 on 14 Dec 2026 (standalone API plans launched)
   });
   it('stores keys encrypted and refuses a tampered or foreign one', () => {
     const env = { FORESIGHT_KEY_SECRET: 's3cret' } as unknown as NodeJS.ProcessEnv;
@@ -99,6 +99,20 @@ describe.skipIf(!url)('Foresight-L accounts against Postgres', () => {
     expect(await acc.revealForesightKey(owner)).toBeNull();
     expect(await acc.ensureForesight({ ownerId: owner, tier: 'team', name: 'B' }, api)).toMatchObject({ ok: true });
     expect(tenants.get(owner)!.status).toBe('active');
+  });
+
+  it('sends the paid-through date on create and on every renewal, so a lapsed plan stops at the API', async () => {
+    const owner = `org-${randomUUID()}`;
+    const { api, tenants, calls } = fakeApi();
+    const until = new Date('2027-01-14T00:00:00Z');
+    await acc.ensureForesight({ ownerId: owner, tier: 'free', name: 'D', plan: 'api_growth', paidUntil: until }, api);
+    expect(tenants.get(owner)!.plan).toBe('api_growth');
+    const renewed = new Date('2027-02-13T00:00:00Z');
+    await acc.ensureForesight({ ownerId: owner, tier: 'free', name: 'D', plan: 'api_growth', paidUntil: renewed }, api);
+    expect((tenants.get(owner) as unknown as { paid_until: number }).paid_until).toBe(Math.floor(renewed.getTime() / 1000));
+    expect(calls.at(-1)).toBe(`PATCH /admin/v1/tenants/${encodeURIComponent(owner)}`);
+    await acc.ensureForesight({ ownerId: owner, tier: 'free', name: 'D', plan: null, paidUntil: null }, api);
+    expect(tenants.get(owner)!.status).toBe('suspended');
   });
 
   it('gives a free workspace nothing and never calls the API', async () => {

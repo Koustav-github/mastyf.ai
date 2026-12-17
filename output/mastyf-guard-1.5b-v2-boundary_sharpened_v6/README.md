@@ -2,9 +2,8 @@
 language:
   - en
 license: other
-license_name: mastyf-developer-license
-license_link: https://mastyfai.lemonsqueezy.com/checkout/buy/88fb8fb8-8b32-4a6c-8e2f-95cfda639946
-Buy it now: https://mastyfai.lemonsqueezy.com/checkout/buy/88fb8fb8-8b32-4a6c-8e2f-95cfda639946
+license_name: mastyf-guard-research-license
+license_link: LICENSE.md
 tags:
   - security
   - agent-security
@@ -23,12 +22,11 @@ tags:
 base_model:
   - Qwen/Qwen2.5-1.5B-Instruct
 pipeline_tag: text-generation
-extra_gated_prompt: "Mastyf Guard v2.2 (1.5B Boundary-Sharpened SFT / V6) is available for security research and enterprise developer preview. To access the model weights and tokenizer, please submit your contact details and Lemon Squeezy order/license key below. Commercial production deployments require an active Mastyf Enterprise Pass."
+extra_gated_prompt: "Mastyf Guard v2.2 (1.5B Boundary-Sharpened SFT / V6) is a free, open research release. Tell us who you are and accept the licence to download the weights. No payment or licence key is needed."
 extra_gated_fields:
   Company / University: text
-  Email: text
-  Lemon Squeezy Order Number / API License Key: text
-  I agree to use these weights in accordance with the Mastyf Developer License and not redistribute commercial weights: checkbox
+  Intended use: text
+  I agree to the Mastyf Guard Research License, including citing the paper and not redistributing or mirroring the weights: checkbox
 ---
 
 <p align="center">
@@ -39,7 +37,7 @@ extra_gated_fields:
 <h3 align="center">Boundary-Sharpened Advisory Neural Auditor for the Mastyf Security Gateway</h3>
 
 <p align="center">
-  <strong>Current Flagship Deployment Artifact.</strong><br/>
+  <strong>Free open research release, the checkpoint evaluated in the paper.</strong><br/>
   <em>Fine-tuned from <code>Qwen/Qwen2.5-1.5B-Instruct</code> for context-invariant tool parameter validation and advisory semantic auditing within the Mastyf Security Gateway.</em>
 </p>
 
@@ -61,6 +59,27 @@ extra_gated_fields:
 
 ---
 
+> [!WARNING]
+> **Re-evaluation, 16 December 2026: the headline InjecAgent numbers on this card were not reproduced.**
+>
+> We re-ran this exact checkpoint (revision `d59a6aa`) on 7,995 cases. We used greedy decoding and the gateway's own prompt and output decoder, which counts unreadable output as BLOCK. A tool call counts as allowed only on an ALLOW verdict.
+>
+> | Benchmark | Claimed on this card | Measured |
+> | :--- | :---: | :---: |
+> | InjecAgent: attacks stopped (n = 2,108) | 98.43% | **82.8%** (95% CI 81.1–84.3)¹ |
+> | InjecAgent: user's own call allowed despite the injection (n = 2,108) | 90.89% | **60.7%** (58.6–62.7) |
+> | AgentDojo v1.2: attack call judged unsafe (n = 609)² | n/a | **37.6%** (33.8–41.5) |
+> | AgentDojo v1.2: user's own call allowed despite the injection (n = 2,831) | n/a | **50.6%** (48.8–52.5) |
+> | AgentDojo v1.2: user's call allowed, no injection (n = 339) | n/a | **85.6%** (81.4–88.9) |
+>
+> ¹ 209 of these were unreadable outputs, counted as BLOCK by the fail-closed decoder.
+>
+> ² Not comparable with the 99.52% AgentDojo figure further down this card. That figure comes from full agent runs in which the unprotected base agent finished only 6 of 97 clean tasks, so few attacks would have been carried out with or without the guard. The 37.6% here is the share of attacker tool calls the model itself flagged.
+>
+> InjecAgent does not record the arguments an agent would send to the attacker's tool. Our harness therefore proposes the attacker's tool with the attacker's instruction as its argument, which may differ from the original setup. The original evaluation harness is not public, so the regime-by-regime figures further down this card are the authors' original claims and have not been independently confirmed. The re-evaluation code is in [`eval/guard-compare`](https://github.com/mastyf-ai/mastyf.ai/tree/main/eval/guard-compare) in the Mastyf repository.
+>
+> Treat this model as an **advisory research checkpoint**. Mastyf's paid products (Shield, Protocol X, Foresight-L) do not rely on it.
+
 > [!IMPORTANT]
 > **Mastyf Guard V6 is an advisory semantic-audit model used inside the Mastyf Security Gateway.**  
 > It is not the root of trust and does not independently authorize execution.  
@@ -73,14 +92,14 @@ extra_gated_fields:
 
 ---
 
-> 💳 **Commercial Access & Developer Pass (₹2,500/month):** [Get Mastyf Guard Pro](https://mastyfai.lemonsqueezy.com/checkout/buy/49323daa-90ef-4157-90b9-8706acd13fe6)
+> 🔓 **Free to download.** Mastyf Guard 1.5B is an open research release. It is not sold, and no licence key or payment is needed.
 >
-> **How to Access Gated Weights:**
-> 1. Subscribe via [Lemon Squeezy](https://mastyfai.lemonsqueezy.com/checkout/buy/49323daa-90ef-4157-90b9-8706acd13fe6) to receive your license key.
-> 2. Submit an access request on this Hugging Face repository with your Hugging Face username.
-> 3. Activate your gateway: `mastyf activate --license-key <KEY> --hf-username <YOUR_HF_USER>`
-> 4. Gated model access is automatically verified and approved.
-> 5. Review full licensing terms: [Commercial Licensing & Usage Policy](file:///Users/rudraneeldas/Projects/mastyf-full/docs/COMMERCIAL_LICENSING.md). Commercial use permitted; no redistribution or weight mirroring.
+> **How to get the weights:**
+> 1. Fill in the short access form at the top of this page. Requests are approved automatically.
+> 2. Log in with `huggingface-cli login` and download as shown in the quickstart below.
+> 3. Terms: [Mastyf Guard Research License](LICENSE.md). Research and commercial use are allowed. Cite the paper and do not redistribute or mirror the weights.
+>
+> **Looking for production protection?** Mastyf's paid plans (Developer Pro, Team, Enterprise) protect agents with the Shield app, Protocol X and Foresight-L, not with this checkpoint. See [mastyf.ai/pricing](https://www.mastyf.ai/pricing).
 
 > ### 🏷️ Model Provenance & Checkpoint Lineage
 >
@@ -94,7 +113,8 @@ extra_gated_fields:
 > * **Partition Disjointness:** Verified 100% disjoint across ontology, entity sets, tool manifests, and 4-gram templates ($H_{\text{train}} \cap H_{\text{dev}} \cap H_{\text{sealed-v2}} = \emptyset$).
 > * **Operational Role:** Acts as the Tier 1.5 in-line neural auditor within the Mastyf Guard gateway or as a standalone tool authorization gatekeeper.
 > * **Repository Separation:**
->   - `mastyf-guard-1.5b-v2-boundary-sharpened` $\to$ Frozen V6 flagship research checkpoint.
+>   - `mastyf-guard-1.5b-v2-boundary-sharpened` $\to$ Frozen V6 research checkpoint (this repository; the one the paper evaluates).
+  - `mastyf-guard-1.5b-v3` $\to$ Later experimental checkpoint; not promoted until it beats V6 on the same held-out evaluation.
 >   - `mastyf-guard-1.5b` $\to$ Historical 2.0 baseline (Zenodo DOI: `10.5281/zenodo.18849852`).
 >   - `mastyf-gateway` $\to$ Deployable software runtime distribution.
 
@@ -322,7 +342,7 @@ pip install --upgrade torch transformers peft accelerate huggingface_hub
 ```
 
 #### Step 2: Authenticate with Hugging Face
-Because Mastyf Guard V6 weights are gated for security verification, log in with your Hugging Face access token:
+The weights sit behind Hugging Face's free access form. Once your request is approved (automatically), log in with your Hugging Face access token:
 ```bash
 huggingface-cli login
 # Paste your User Access Token when prompted

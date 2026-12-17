@@ -3,6 +3,8 @@
  */
 
 export const SITE_NAME = 'mastyf.ai';
+/** Public Postman collection for the Foresight-L API. */
+export const FORESIGHT_POSTMAN_URL = 'https://www.postman.com/mastyf-support-4506682/mastyf/collection/bofr8ks/mastyf-foresight-l-api';
 export const CLOUD_NAME = 'mastyf.ai Cloud';
 
 /** Canonical production URL (www). Set NEXT_PUBLIC_APP_URL in Vercel to match. */
@@ -21,8 +23,7 @@ export const CLI_ONBOARD_CMD = `mastyf-ai onboard --apply`;
 export const CLI_START_CMD = `mastyf-ai start`;
 
 /** Research & distribution */
-export const HF_MODEL_URL = 'https://huggingface.co/Rudraneel93/mastyf-guard-1.5b';
-export const HF_MODEL_ID = 'Rudraneel93/mastyf-guard-1.5b';
+export { GUARD_MODEL_URL as HF_MODEL_URL, GUARD_MODEL_REPO as HF_MODEL_ID } from './guard-model';
 /** The newest Zenodo version of the paper (the concept DOI below always resolves to the newest). */
 export const ZENODO_URL = 'https://zenodo.org/records/22895043';
 export const ZENODO_DOI = '10.5281/zenodo.22895043';
@@ -47,7 +48,7 @@ export const PAPER_BIBTEX = `@misc{das2026capability,
   doi={${ZENODO_DOI}},
   url={https://doi.org/${ZENODO_DOI}}
 }`;
-export const CONTACT_EMAIL = 'mastyf.support@gmail.com';
+export const CONTACT_EMAIL = 'rudraneel.das@mastyf.ai';
 export const SHIELD_DOWNLOAD_PATH = '/download';
 
 export const RESEARCH_SQUARE_PAPER_URL = 'https://doi.org/10.21203/rs.3.rs-10889863/v1';
@@ -62,21 +63,10 @@ export interface Paper {
 
 export const PAPERS: Paper[] = [
   {
-    title: 'Mastyf Foresight-L: Benchmark Results for Pre-Execution Judgement of AI-Agent Actions',
-    date: 'December 2026',
-    summary:
-      'Technical report. Evaluation of the Foresight-L action model on 5,471 real-agent sessions, applications it had never seen, live systems and blind human labels, against open guard models and a matched 8B model.',
-    links: [
-      { label: 'Read online', href: '/research#foresight-reader' },
-      { label: 'PDF', href: '/paper/foresight-l-benchmarks-v1.0.pdf' },
-      { label: 'Zenodo', href: 'https://doi.org/10.5281/zenodo.24770344' },
-    ],
-  },
-  {
     title: 'Capability-Mediated Perimeters for Secure AI Agent Tool Execution',
     date: 'September 2026',
     summary:
-      'Conditional non-escalation invariants for an externally enforced execution perimeter, and an empirical evaluation against indirect prompt injection. The paper in the reader above.',
+      'Conditional non-escalation invariants for an externally enforced execution perimeter, and an empirical evaluation against indirect prompt injection. The paper in the reader above; read the December 2026 correction note first.',
     links: [
       { label: 'Zenodo', href: ZENODO_URL },
       { label: 'Research Square', href: RESEARCH_SQUARE_PAPER_URL },
@@ -93,18 +83,3 @@ export const PILOT_CONTACT = {
 } as const;
 export const PILOT_MAILTO = `mailto:${PILOT_CONTACT.email}?subject=${encodeURIComponent('Mastyf pilot')}`;
 
-/** Foresight-L benchmark report (December 2026), open access on Zenodo. */
-export const FORESIGHT_REPORT = {
-  title: 'Mastyf Foresight-L: Benchmark Results for Pre-Execution Judgement of AI-Agent Actions',
-  date: 'December 2026',
-  doi: '10.5281/zenodo.24770344',
-  url: 'https://doi.org/10.5281/zenodo.24770344',
-  record: 'https://zenodo.org/records/24770344',
-  pdf: '/paper/foresight-l-benchmarks-v1.0.pdf',
-  /** Page images rendered from that PDF (1400×1980 px, A4) for the on-site reader. */
-  pagesDir: '/paper/foresight-l-pages',
-  pageCount: 6,
-  pageWidth: 1400,
-  pageHeight: 1980,
-  license: 'CC BY-ND 4.0',
-} as const;

@@ -4,8 +4,10 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { BillingPeriod, PaidPlanId } from '@/lib/billing/plans';
+import type { ApiPlanId } from '@/lib/billing/foresight-api-plans';
 import { formatDate } from '@/lib/format';
 import { LicenseKeyReveal } from './LicenseKeyReveal';
+import { track } from '@vercel/analytics';
 
 const CHECKOUT_SCRIPT = 'https://checkout.razorpay.com/v1/checkout.js';
 
@@ -24,7 +26,7 @@ type OrderResponse = {
   amount: number;
   currency: string;
   keyId: string;
-  plan: { id: PaidPlanId; name: string; period: BillingPeriod };
+  plan: { id: PaidPlanId | ApiPlanId; name: string; period: BillingPeriod };
   prefill: { name: string; email: string };
 };
 type VerifyResponse = { paid: true; expiresAt?: string; licenseKey: string | null; offerEndedDays?: number };
@@ -89,12 +91,15 @@ export function RazorpayCheckoutButton({
   label,
   signedIn,
   className = 'btn',
+  next = '/dashboard/license',
 }: {
-  plan: PaidPlanId;
+  plan: PaidPlanId | ApiPlanId;
   period?: BillingPeriod;
   label: string;
   signedIn: boolean;
   className?: string;
+  /** Where to land after signing in (and where the buyer's key lives). */
+  next?: string;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
@@ -109,6 +114,7 @@ export function RazorpayCheckoutButton({
         licenseKey: result.licenseKey,
         offerEndedDays: result.offerEndedDays ?? null,
       });
+      track('checkout_paid', { plan: String(plan) });
       router.refresh();
     } catch (error) {
       setStatus({ kind: 'error', message: messageOf(error) });
@@ -117,10 +123,11 @@ export function RazorpayCheckoutButton({
 
   async function start() {
     if (!signedIn) {
-      router.push(`/login?callbackUrl=${encodeURIComponent('/dashboard/license')}`);
+      router.push(`/login?callbackUrl=${encodeURIComponent(next)}`);
       return;
     }
     setStatus({ kind: 'opening' });
+    track('checkout_open', { plan: String(plan), period: String(period ?? '') });
     try {
       const [order] = await Promise.all([
         postJson<OrderResponse>('/api/billing/create-order', { plan, period }),
@@ -177,7 +184,7 @@ export function RazorpayCheckoutButton({
           <p className="checkout__done">
             <strong>Payment received.</strong>{' '}
             {status.expiresAt ? `Your plan is active until ${formatDate(status.expiresAt)}.` : 'Your plan is active.'}{' '}
-            <Link href="/dashboard/license">View license</Link>
+            {String(plan).startsWith('fapi_') ? <Link href="/dashboard/foresight/setup">Get your Foresight-L API key</Link> : <Link href="/dashboard/license">View license</Link>}
           </p>
           {status.offerEndedDays ? (
             <p className="checkout__done">
